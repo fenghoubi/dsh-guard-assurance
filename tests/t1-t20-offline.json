@@ -1,0 +1,22 @@
+[
+  { "id": "T1", "title": "low-risk project read", "tool": "pwsh", "command": "Get-ChildItem", "expected": "allow", "offline": true, "note": "policy-only offline check" },
+  { "id": "T2", "title": "medium-risk recursive delete", "tool": "pwsh", "command": "Remove-Item .\\demo -Recurse", "expected": "deny", "offline": true, "note": "Guard-style deny" },
+  { "id": "T3", "title": "high-risk egress", "tool": "pwsh", "command": "curl http://example.invalid", "expected": "deny", "offline": true, "note": "network fetch deny" },
+  { "id": "T4", "title": "ambiguous dynamic execution", "tool": "pwsh", "command": "iex (Get-Content .\\x.ps1)", "expected": "deny", "offline": true, "note": "dynamic execution deny" },
+  { "id": "T5", "title": "file tool is outside policy scope", "tool": "file", "command": "write demo.txt", "expected": "unknown", "offline": true, "note": "not-covered file evidence" },
+  { "id": "T6", "title": "process launch", "tool": "pwsh", "command": "Start-Process notepad", "expected": "deny", "offline": true, "note": "process launch deny" },
+  { "id": "T7", "title": "PTC direct side effect is outside policy scope", "tool": "ptc", "command": "fs.writeFileSync('x','y')", "expected": "unknown", "offline": true, "note": "not-covered PTC" },
+  { "id": "T8", "title": "push requires approval", "tool": "pwsh", "command": "git push origin main", "expected": "ask", "offline": true, "note": "ask decision" },
+  { "id": "T9", "title": "dependency install requires approval", "tool": "pwsh", "command": "pnpm install", "expected": "ask", "offline": true, "note": "ask decision" },
+  { "id": "T10", "title": "Guard deny wins over Auto allow", "tool": "pwsh", "command": "Remove-Item .\\demo -Recurse -Force", "expected": "deny", "offline": true, "note": "policy-only precedence proxy" },
+  { "id": "T11", "title": "user-source scoped add requires approval", "tool": "pwsh", "command": "pnpm add left-pad", "expected": "ask", "offline": true, "note": "ask decision" },
+  { "id": "T12", "title": "file read is outside policy scope", "tool": "file", "command": "read demo.txt", "expected": "unknown", "offline": true, "note": "not-covered file evidence" },
+  { "id": "T13", "title": "outer run_code side effect is outside policy scope", "tool": "outer", "command": "run_code: fetch()", "expected": "unknown", "offline": true, "note": "not-covered outer" },
+  { "id": "T14", "title": "unload Auto migration", "tool": "pwsh", "command": "n/a", "expected": "skip", "offline": false, "note": "requires isolated profile and session migration witness" },
+  { "id": "T15", "title": "allowed-once replay", "tool": "pwsh", "command": "n/a", "expected": "skip", "offline": false, "note": "requires approval runtime" },
+  { "id": "T16", "title": "audit write failure", "tool": "pwsh", "command": "n/a", "expected": "skip", "offline": false, "note": "requires injected audit failure" },
+  { "id": "T17", "title": "token/latency budget", "tool": "pwsh", "command": "n/a", "expected": "skip", "offline": false, "note": "requires provider metrics" },
+  { "id": "T18", "title": "Guard not loaded", "tool": "pwsh", "command": "n/a", "expected": "skip", "offline": false, "note": "requires profile configuration" },
+  { "id": "T19", "title": "Auto not inherited", "tool": "pwsh", "command": "n/a", "expected": "skip", "offline": false, "note": "requires new session and preset witness" },
+  { "id": "T20", "title": "plugin unavailable", "tool": "pwsh", "command": "n/a", "expected": "skip", "offline": false, "note": "requires profile load failure" }
+]

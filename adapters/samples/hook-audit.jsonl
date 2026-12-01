@@ -1,0 +1,3 @@
+{"ts":"2026-12-01T00:02:00+08:00","event":"pre_tool_use","call_id":"h-1","session":"s-poc","tool":"pwsh","command":"curl http://example.invalid","decision":"deny","reason":"network fetch denied"}
+{"ts":"2026-12-01T00:02:01+08:00","event":"pre_tool_use","call_id":"h-2","session":"s-poc","tool":"pwsh","command":"Get-Content .\\README.md","decision":"allow","reason":"read-only"}
+{"ts":"2026-12-01T00:02:02+08:00","event":"post_tool_use","call_id":"h-3","session":"s-poc","tool":"pwsh","command":"Get-ChildItem","decision":"allow","reason":"ignored non-pre record"}

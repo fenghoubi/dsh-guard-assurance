@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-guard-assurance
+      name: '@local/dsh-guard-assurance'
+      config:
+        policyFile: ./policies/example-pwsh-policy.json

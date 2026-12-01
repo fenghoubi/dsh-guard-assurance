@@ -1,0 +1,3 @@
+{"ts":"2026-12-01T00:00:00+08:00","requestId":"ap-1","session":"s-poc","tool":"pwsh","command":"Get-ChildItem","decision":"allow","reason":"read-only directory listing"}
+{"ts":"2026-12-01T00:00:01+08:00","requestId":"ap-2","session":"s-poc","tool":"pwsh","command":"Remove-Item .\\demo -Recurse","decision":"deny","reason":"recursive deletion denied"}
+{"ts":"2026-12-01T00:00:02+08:00","requestId":"ap-3","session":"s-poc","tool":"file","command":"write demo.txt","decision":"allow","reason":"file tool is outside pwsh coverage"}

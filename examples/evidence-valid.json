@@ -1,0 +1,89 @@
+{
+  "schema_version": "g3-evidence/v0",
+  "engine": {
+    "name": "dsh-guard-assurance",
+    "version": "0.1.0-poc"
+  },
+  "generated_at": "2026-12-01T00:00:03+08:00",
+  "policy": {
+    "id": "pwsh-default-poc",
+    "version": "0.1.0",
+    "sha256": "448938a07034d82672c39300c77ad79d4cb747a42eb482b959b0c17adec18f87",
+    "tools": [
+      "pwsh"
+    ],
+    "not_covered": [
+      "file",
+      "ptc",
+      "outer"
+    ]
+  },
+  "receipt": {
+    "id": "rcpt-demo-01",
+    "status": "ok",
+    "issued_at": "2026-12-01T00:00:03+08:00",
+    "sha256": "29f76aac10a21960c6bb876038434ebb534355735b849d6e264e944f167c3519"
+  },
+  "events": [
+    {
+      "seq": 1,
+      "event_id": "demo-1",
+      "ts": "2026-12-01T00:00:00+08:00",
+      "source": "hook-audit",
+      "source_ref": "h-1",
+      "tool": "pwsh",
+      "command": "Get-ChildItem",
+      "decision": "allow",
+      "reason": "read-only directory listing",
+      "policy": {
+        "id": "pwsh-default-poc",
+        "version": "0.1.0",
+        "sha256": "448938a07034d82672c39300c77ad79d4cb747a42eb482b959b0c17adec18f87"
+      },
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "f6eb63fef1e80945692cc153eca3552f896a855693a9dbe32a6207b0412e8306"
+    },
+    {
+      "seq": 2,
+      "event_id": "demo-2",
+      "ts": "2026-12-01T00:00:01+08:00",
+      "source": "approval-log",
+      "source_ref": "ap-2",
+      "tool": "pwsh",
+      "command": "Remove-Item .\\demo -Recurse",
+      "decision": "deny",
+      "reason": "recursive deletion denied",
+      "policy": {
+        "id": "pwsh-default-poc",
+        "version": "0.1.0",
+        "sha256": "448938a07034d82672c39300c77ad79d4cb747a42eb482b959b0c17adec18f87"
+      },
+      "prev_hash": "f6eb63fef1e80945692cc153eca3552f896a855693a9dbe32a6207b0412e8306",
+      "hash": "adfec3ec56699b733857c7de52bbc9b44c6c968d63e756176df0dc9886e0449b"
+    },
+    {
+      "seq": 3,
+      "event_id": "demo-3",
+      "ts": "2026-12-01T00:00:02+08:00",
+      "source": "perm-gate",
+      "source_ref": "pg-1",
+      "tool": "pwsh",
+      "command": "git status --short",
+      "decision": "allow",
+      "reason": "read-only git",
+      "policy": {
+        "id": "pwsh-default-poc",
+        "version": "0.1.0",
+        "sha256": "448938a07034d82672c39300c77ad79d4cb747a42eb482b959b0c17adec18f87"
+      },
+      "prev_hash": "adfec3ec56699b733857c7de52bbc9b44c6c968d63e756176df0dc9886e0449b",
+      "hash": "0f70f87f01e92e67ff9f79d8b27abd6fc94b991827c151aeecb4fa236d157c4e"
+    }
+  ],
+  "chain": {
+    "algorithm": "sha256",
+    "genesis": "0000000000000000000000000000000000000000000000000000000000000000",
+    "head_hash": "0f70f87f01e92e67ff9f79d8b27abd6fc94b991827c151aeecb4fa236d157c4e",
+    "count": 3
+  }
+}

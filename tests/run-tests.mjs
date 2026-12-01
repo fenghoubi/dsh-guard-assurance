@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadPolicy, evaluate } from '../lib/policy.mjs';
+import { buildEvidence } from '../lib/evidence.mjs';
+import { verifyEvidence } from '../verifier/verify.mjs';
+import * as approval from '../adapters/approval-log.mjs';
+import * as permGate from '../adapters/perm-gate.mjs';
+import * as hookAudit from '../adapters/hook-audit.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const policy = loadPolicy(path.join(root, 'policies/example-pwsh-policy.json'));
+const results = [];
+function ok(name, fn) {
+  try { fn(); results.push({ name, ok: true }); }
+  catch (err) { results.push({ name, ok: false, error: err.message }); }
+}
+
+function baseEvents() {
+  return [
+    { event_id: 'e1', ts: '2026-12-01T00:00:00+08:00', source: 'hook-audit', source_ref: 'h1', tool: 'pwsh', command: 'Get-ChildItem', decision: 'allow', reason: 'read-only' },
+    { event_id: 'e2', ts: '2026-12-01T00:00:01+08:00', source: 'approval-log', source_ref: 'a1', tool: 'pwsh', command: 'Remove-Item .\\demo -Recurse', decision: 'deny', reason: 'recursive delete' },
+    { event_id: 'e3', ts: '2026-12-01T00:00:02+08:00', source: 'perm-gate', source_ref: 'p1', tool: 'file', command: 'read demo.txt', decision: 'unknown', reason: 'not covered' },
+  ];
+}
+
+const valid = buildEvidence(policy, baseEvents(), { id: 'rcpt-poc-1', status: 'ok', issued_at: '2026-12-01T00:00:03+08:00' }, { engineVersion: '0.1.0-poc' });
+ok('valid evidence passes', () => assert.equal(verifyEvidence(valid, policy).ok, true));
+ok('tampered event is detected', () => {
+  const clone = structuredClone(valid); clone.events[1].command = 'Get-ChildItem'; clone.events[1].ts = '2026-12-01T00:00:01+08:00';
+  const r = verifyEvidence(clone, policy); assert.equal(r.ok, false); assert.ok(r.errors.some((e) => e.includes('tampered')));
+});
+ok('missing event is detected', () => {
+  const clone = structuredClone(valid); clone.events.splice(1, 1);
+  const r = verifyEvidence(clone, policy); assert.equal(r.ok, false);
+});
+ok('time reverse is detected', () => {
+  const clone = structuredClone(valid); clone.events[1].ts = '2026-12-01T00:00:03+08:00'; clone.events[2].ts = '2026-12-01T00:00:02+08:00';
+  const r = verifyEvidence(clone, policy); assert.ok(r.errors.some((e) => e.includes('time reverse')));
+});
+ok('version mismatch is detected', () => {
+  const r = verifyEvidence(valid, policy, { expectedVersion: '9.9.9' }); assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => e.includes('engine.version mismatch')));
+});
+ok('policy mismatch is detected', () => {
+  const clone = structuredClone(policy); clone.version = '9.9.9';
+  const r = verifyEvidence(valid, clone); assert.equal(r.ok, false);
+});
+ok('receipt file mismatch is detected', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g3-poc-')); const p = path.join(dir, 'receipt.txt'); fs.writeFileSync(p, 'not the receipt');
+  const r = verifyEvidence(valid, policy, { receiptFile: p }); assert.equal(r.ok, false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+ok('approval adapter maps 3 records', () => {
+  const drafts = approval.adapt(fs.readFileSync(path.join(root, 'adapters/samples/approval-log.jsonl'), 'utf8'));
+  assert.equal(approval.readonly, true); assert.equal(drafts.length, 3); assert.equal(drafts[0].decision, 'allow'); assert.equal(drafts[1].decision, 'deny');
+});
+ok('perm-gate adapter maps 2 records', () => {
+  const drafts = permGate.adapt(fs.readFileSync(path.join(root, 'adapters/samples/perm-gate-events.jsonl'), 'utf8'));
+  assert.equal(drafts.length, 2); assert.equal(drafts[0].source, 'perm-gate'); assert.equal(drafts[0].decision, 'deny');
+});
+ok('hook-audit adapter filters to PreToolUse', () => {
+  const drafts = hookAudit.adapt(fs.readFileSync(path.join(root, 'adapters/samples/hook-audit.jsonl'), 'utf8'));
+  assert.equal(drafts.length, 2); assert.equal(drafts[0].decision, 'deny'); assert.equal(drafts[1].decision, 'allow');
+});
+
+const tcases = JSON.parse(fs.readFileSync(path.join(root, 'tests/t1-t20-offline.json'), 'utf8'));
+ok('T1-T20 offline subset', () => {
+  const offline = tcases.filter((c) => c.offline === true);
+  assert.ok(offline.length >= 10);
+  for (const c of offline) {
+    const got = evaluate(policy, { tool: c.tool, command: c.command }).decision;
+    assert.equal(got, c.expected, `${c.id}: expected ${c.expected}, got ${got}`);
+  }
+});
+
+const failed = results.filter((r) => !r.ok);
+const report = { passed: results.length - failed.length, failed: failed.length, total: results.length, results };
+process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+if (failed.length > 0) process.exit(1);

@@ -1,0 +1,35 @@
+{
+  "name": "@local/dsh-guard-assurance",
+  "version": "0.1.0-poc",
+  "private": true,
+  "description": "P0 assurance/evidence companion skeleton for DeepSeek Harness (pwsh policy + offline verifier)",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "policy.schema.json",
+    "evidence.schema.json",
+    "policies",
+    "lib",
+    "verifier",
+    "adapters",
+    "tests",
+    "examples",
+    "README.md",
+    "SECURITY.md",
+    "POC-README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

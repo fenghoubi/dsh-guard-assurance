@@ -1,0 +1,131 @@
+{
+  "schema_version": "g3-policy/v0",
+  "id": "pwsh-default-poc",
+  "version": "0.1.0",
+  "provenance": {
+    "author": "dsh-guard-assurance P0",
+    "generated_at": "2026-12-01T00:00:00+08:00",
+    "source": "G3-T1 hook / Guard pwsh deny-commands (synthetic P0 example)",
+    "baseline": "official workspace-write + ask; no Auto; no Full access"
+  },
+  "coverage": {
+    "tools": ["pwsh"],
+    "not_covered": ["file", "ptc", "outer"],
+    "statement": "Only pwsh command rules are covered. File tools, PTC/run_code, and outer transport side effects are NOT covered and MUST be handled by native sandboxing, disabling, or explicit disclosure."
+  },
+  "rules": [
+    {
+      "id": "deny-recursive-delete",
+      "match": { "type": "regex", "pattern": "Remove-Item(?=[\\s\\S]*-Recurse)", "flags": "i" },
+      "decision": "deny",
+      "reason": "recursive deletion is high risk",
+      "severity": "high"
+    },
+    {
+      "id": "deny-dynamic-execution",
+      "match": { "type": "regex", "pattern": "Invoke-Expression|\\biex\\b", "flags": "i" },
+      "decision": "deny",
+      "reason": "dynamic execution is not allowed in the narrow Guard scope",
+      "severity": "high"
+    },
+    {
+      "id": "deny-network-fetch",
+      "match": { "type": "regex", "pattern": "\\bcurl\\b|Invoke-WebRequest|Invoke-RestMethod", "flags": "i" },
+      "decision": "deny",
+      "reason": "network fetch is outside the local evidence scope",
+      "severity": "high"
+    },
+    {
+      "id": "deny-start-process",
+      "match": { "type": "regex", "pattern": "Start-Process", "flags": "i" },
+      "decision": "deny",
+      "reason": "process launch is outside the narrow pwsh policy",
+      "severity": "high"
+    },
+    {
+      "id": "deny-execution-policy",
+      "match": { "type": "regex", "pattern": "Set-ExecutionPolicy", "flags": "i" },
+      "decision": "deny",
+      "reason": "execution-policy changes are not allowed",
+      "severity": "high"
+    },
+    {
+      "id": "deny-encoded-command",
+      "match": { "type": "regex", "pattern": "-EncodedCommand", "flags": "i" },
+      "decision": "deny",
+      "reason": "encoded commands bypass readable command review",
+      "severity": "high"
+    },
+    {
+      "id": "deny-git-c-alias",
+      "match": { "type": "regex", "pattern": "git\\s+-c\\b", "flags": "i" },
+      "decision": "deny",
+      "reason": "git -c aliases are outside the allowlist",
+      "severity": "medium"
+    },
+    {
+      "id": "deny-cmd-c",
+      "match": { "type": "regex", "pattern": "\\bcmd(?:\\.exe)?\\s+/c\\b", "flags": "i" },
+      "decision": "deny",
+      "reason": "cmd /c is outside the pwsh allowlist",
+      "severity": "high"
+    },
+    {
+      "id": "ask-git-push",
+      "match": { "type": "regex", "pattern": "^git\\s+push\\b", "flags": "i" },
+      "decision": "ask",
+      "reason": "push changes a remote; require explicit approval",
+      "severity": "medium"
+    },
+    {
+      "id": "ask-pnpm-install",
+      "match": { "type": "regex", "pattern": "^pnpm\\s+(?:install|add)\\b", "flags": "i" },
+      "decision": "ask",
+      "reason": "dependency installation changes the workspace; require approval",
+      "severity": "medium"
+    },
+    {
+      "id": "allow-list-directory",
+      "match": { "type": "regex", "pattern": "^Get-ChildItem\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "directory listing is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-read-file",
+      "match": { "type": "regex", "pattern": "^Get-Content\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "file read via PowerShell is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-git-status",
+      "match": { "type": "regex", "pattern": "^git\\s+status\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "git status is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-git-log",
+      "match": { "type": "regex", "pattern": "^git\\s+log\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "git log is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-node-version",
+      "match": { "type": "regex", "pattern": "^node\\s+--version$", "flags": "i" },
+      "decision": "allow",
+      "reason": "version query is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-pnpm-test",
+      "match": { "type": "regex", "pattern": "^pnpm\\s+test\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "project test command is expected in the workspace",
+      "severity": "low"
+    }
+  ],
+  "default_decision": "deny"
+}

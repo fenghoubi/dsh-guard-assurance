@@ -1,0 +1,2 @@
+{"ts":"2026-12-01T00:01:00+08:00","request_id":"pg-1","rule_id":"deny-dynamic-execution","tool":"pwsh","payload":{"command":"iex (Get-Content .\\x.ps1)"},"decision":"deny","reason":"dynamic execution"}
+{"ts":"2026-12-01T00:01:01+08:00","request_id":"pg-2","rule_id":"allow-git-status","tool":"pwsh","payload":{"command":"git status --short"},"decision":"allow","reason":"read-only git"}

@@ -1,0 +1,40 @@
+# dsh-guard-assurance (P0 skeleton)
+
+A **P0 skeleton** for a DeepSeek Harness assurance/evidence companion. It is a
+Host-only bundle (`dsh.bundle.patch`) that currently performs **no runtime
+enforcement** and **no Auto / Full access** behavior. The evidence layer is an
+offline, read-only Node CLI plus schemas, adapters, and tests.
+
+## What this is
+
+- A bundle skeleton installable into an **isolated** profile in P1.
+- A policy schema for the narrow Guard `pwsh` scope.
+- An evidence schema (v0) for decision events, policy provenance, and receipts.
+- An independent offline verifier with negative tests (tampering, missing
+  event, reverse timestamps, version mismatch).
+- Read-only mapping adapters for approval logs, perm-gate events, and
+  hook-audit (fixtures are synthetic; official formats must be confirmed).
+
+## What this is not
+
+- Not a general permission gateway, approval UI, or runtime sandbox.
+- **Not** coverage for file tools, PTC, or outer `run_code` side effects.
+- Not Auto review, not Full access, not a certification.
+- Not installed into the default profile by this package; P0 does not install.
+
+## Quick start (offline)
+
+```sh
+node tests/run-tests.mjs
+node verifier/verify.mjs --evidence examples/evidence-valid.json --policy policies/example-pwsh-policy.json
+```
+
+## Scope
+
+Policy coverage is intentionally limited to `pwsh` command rules. File tools,
+PTC (`run_code`), and outer transport side effects are **not covered** and are
+reported as `unknown` by the policy evaluator.
+
+## License
+
+MIT. See `LICENSE`.
