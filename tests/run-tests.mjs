@@ -10,6 +10,7 @@ import { verifyEvidence } from '../verifier/verify.mjs';
 import * as approval from '../adapters/approval-log.mjs';
 import * as permGate from '../adapters/perm-gate.mjs';
 import * as hookAudit from '../adapters/hook-audit.mjs';
+import { apply as applyPlugin } from '../index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -17,6 +18,10 @@ const policy = loadPolicy(path.join(root, 'policies/example-pwsh-policy.json'));
 const results = [];
 function ok(name, fn) {
   try { fn(); results.push({ name, ok: true }); }
+  catch (err) { results.push({ name, ok: false, error: err.message }); }
+}
+async function okAsync(name, fn) {
+  try { await fn(); results.push({ name, ok: true }); }
   catch (err) { results.push({ name, ok: false, error: err.message }); }
 }
 
@@ -79,6 +84,36 @@ ok('hook-audit adapter accepts installed PreToolUse + cmd_preview', () => {
   assert.equal(drafts[0].tool, 'unknown');
   assert.equal(drafts[0].command, 'powershell -enc VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIABUADEAUABSAE8AQgBFAA==');
   assert.equal(drafts[0].decision, 'deny');
+});
+
+await okAsync('observe-only hook records pwsh and never blocks next()', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-guard-observe-'));
+  try {
+    let handler;
+    const ctx = { on(event, fn) { assert.equal(event, 'tools/pre-execute'); handler = fn; return () => {}; } };
+    applyPlugin(ctx, { observe: true, evidenceDir: dir });
+    assert.equal(typeof handler, 'function');
+    let nextCalled = false;
+    const decision = await handler(
+      { callId: 'call-1', name: 'pwsh', arguments: { command: 'Get-ChildItem' } },
+      async () => { nextCalled = true; return { kind: 'allow' }; },
+    );
+    assert.equal(nextCalled, true);
+    assert.equal(decision.kind, 'allow');
+    const lines = fs.readFileSync(path.join(dir, 'observed.jsonl'), 'utf8').trim().split('\n');
+    assert.equal(lines.length, 1);
+    const event = JSON.parse(lines[0]);
+    assert.equal(event.tool, 'pwsh');
+    assert.equal(event.command, 'Get-ChildItem');
+    assert.equal(event.decision, 'unknown');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+await okAsync('observe false remains no-op; missing evidenceDir throws', async () => {
+  let registered = false;
+  applyPlugin({ on() { registered = true; return () => {}; } }, { observe: false });
+  assert.equal(registered, false);
+  assert.throws(() => applyPlugin({ on() {} }, { observe: true }), /evidenceDir is required/);
 });
 
 const tcases = JSON.parse(fs.readFileSync(path.join(root, 'tests/t1-t20-offline.json'), 'utf8'));
