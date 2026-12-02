@@ -6,6 +6,11 @@ import { pathToFileURL } from 'node:url';
 import { eventHash, hashCanonical, receiptHash } from '../lib/canonical.mjs';
 
 const REQUIRED = ['seq', 'event_id', 'ts', 'source', 'source_ref', 'tool', 'command', 'decision', 'reason', 'policy', 'prev_hash', 'hash'];
+const EVENT_KEYS = new Set([...REQUIRED, 'mode', 'enforced', 'policy_decision', 'actual_outcome']);
+const SOURCES = new Set(['approval-log', 'perm-gate', 'hook-audit', 'manual', 'dsh-guard-assurance']);
+const DECISIONS = new Set(['allow', 'deny', 'ask', 'unknown']);
+const MODES = new Set(['observe', 'enforce', 'imported']);
+const OUTCOMES = new Set(['executed', 'blocked', 'unknown', 'not-run']);
 
 function readJson(file, label) {
   let text;
@@ -62,6 +67,18 @@ export function verifyEvidence(evidence, policy, options = {}) {
     const seen = new Set();
     for (const [i, event] of events.entries()) {
       for (const key of REQUIRED) if (event?.[key] === undefined) errors.push(`event[${i}] missing ${key}`);
+      if (event && typeof event === 'object' && !Array.isArray(event)) {
+        for (const key of Object.keys(event)) if (!EVENT_KEYS.has(key)) errors.push(`event[${i}] unknown field ${key}`);
+      }
+      if (!SOURCES.has(event?.source)) errors.push(`event[${i}] source invalid: ${String(event?.source)}`);
+      if (!DECISIONS.has(event?.decision)) errors.push(`event[${i}] decision invalid: ${String(event?.decision)}`);
+      if (event?.mode !== undefined && !MODES.has(event.mode)) errors.push(`event[${i}] mode invalid: ${String(event.mode)}`);
+      if (event?.enforced !== undefined && typeof event.enforced !== 'boolean') errors.push(`event[${i}] enforced must be boolean`);
+      if (event?.policy_decision !== undefined && !DECISIONS.has(event.policy_decision)) errors.push(`event[${i}] policy_decision invalid: ${String(event.policy_decision)}`);
+      if (event?.actual_outcome !== undefined && !OUTCOMES.has(event.actual_outcome)) errors.push(`event[${i}] actual_outcome invalid: ${String(event.actual_outcome)}`);
+      if (event?.mode === 'observe' && event?.enforced === true) errors.push(`event[${i}] observe mode cannot be enforced`);
+      if (event?.mode === 'observe' && event?.actual_outcome === 'blocked') errors.push(`event[${i}] observe mode cannot report blocked`);
+      if (event?.mode === 'observe' && event?.decision !== 'unknown') warnings.push(`event[${i}] observe mode should keep decision=unknown (got ${event?.decision})`);
       if (event?.seq !== i + 1) errors.push(`event[${i}] seq must be ${i + 1}`);
       if (seen.has(event?.event_id)) errors.push(`duplicate event_id: ${event?.event_id}`);
       seen.add(event?.event_id);

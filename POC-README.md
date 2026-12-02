@@ -58,7 +58,7 @@ examples/evidence-valid.json # 生成的合法证据样例
 
 | 项 | 结果 |
 |---|---|
-| `node tests/run-tests.mjs` | **11/11 通过，0 失败** |
+| `node tests/run-tests.mjs` | **15/15 通过，0 失败** |
 | verifier 负例 | 篡改、缺件、时间倒序、版本不符、策略不符、回执文件不符均检出 |
 | 适配器 | approval-log 3 条 / perm-gate 2 条 / hook-audit 2 条（过滤 PreToolUse） |
 | T1–T20 离线子集 | **13 个离线用例通过**；T14–T20 共 7 个标记 `offline:false`（需隔离 profile/审批/指标/会话见证） |
@@ -103,4 +103,16 @@ node verifier/verify.mjs --evidence examples/evidence-valid.json --policy polici
 - `0.2.1-rc.3` 的 headless 不支持 `--permission-mode`；权限来自 profile 默认 preset。
 - 两版本均未改默认 profile；插件仍为 no-op，未产生运行时拦截。
 - 不覆盖文件/PTC/outer；不声称认证/全工具保护。详见 `COMPATIBILITY.md`。
+
+## 10. P1-C observe-only（默认关闭）
+
+- `index.js` 支持 `observe: true`：注册 `tools/pre-execute`，仅记录 `pwsh`，**始终 `next()`**，不 deny/ask/rewrite。
+- `observe !== true` 完全 no-op；启用需 `evidenceDir`。
+- `tools/observe-to-evidence.mjs` 将 `observed.jsonl` 转为 schema-valid evidence：
+  - `decision=unknown`（观察，不是运行时决策）；
+  - `mode=observe`、`enforced=false`、`policy_decision=<离线策略结果>`、`actual_outcome=unknown`；
+  - verifier 校验 source enum、mode/enforced/outcome 一致性、链/哈希/时间/版本。
+- 实测：0.2.1-rc.3 与 0.2.2-rc.5 各一次 observe→convert→verify，均 `VERIFY OK`；工具未被拦截。
+- 限制：不是 enforcement；命令文本可能敏感，仅本地；文件/PTC/outer 未覆盖。
+
 

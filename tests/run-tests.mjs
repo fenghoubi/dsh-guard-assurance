@@ -11,6 +11,7 @@ import * as approval from '../adapters/approval-log.mjs';
 import * as permGate from '../adapters/perm-gate.mjs';
 import * as hookAudit from '../adapters/hook-audit.mjs';
 import { apply as applyPlugin } from '../index.js';
+import { convert as convertObserved } from '../tools/observe-to-evidence.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -114,6 +115,34 @@ await okAsync('observe false remains no-op; missing evidenceDir throws', async (
   applyPlugin({ on() { registered = true; return () => {}; } }, { observe: false });
   assert.equal(registered, false);
   assert.throws(() => applyPlugin({ on() {} }, { observe: true }), /evidenceDir is required/);
+});
+
+ok('observe JSONL converts to verifiable evidence', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-guard-convert-'));
+  try {
+    const observed = path.join(dir, 'observed.jsonl');
+    fs.writeFileSync(observed, JSON.stringify({
+      event_id: 'call-2', ts: '2026-12-02T00:00:00.000Z', source: 'dsh-guard-assurance',
+      source_ref: 'call-2', tool: 'pwsh', command: 'Get-ChildItem', decision: 'unknown', reason: 'observed',
+    }) + '\n');
+    const evidence = convertObserved({ observed, policy: path.join(root, 'policies/example-pwsh-policy.json'), receiptId: 'rcpt-test' });
+    assert.equal(evidence.events.length, 1);
+    assert.equal(evidence.events[0].tool, 'pwsh');
+    assert.equal(evidence.events[0].decision, 'unknown');
+    assert.equal(evidence.events[0].mode, 'observe');
+    assert.equal(evidence.events[0].enforced, false);
+    assert.equal(evidence.events[0].actual_outcome, 'unknown');
+    assert.ok(['allow', 'deny', 'ask', 'unknown'].includes(evidence.events[0].policy_decision));
+    assert.equal(verifyEvidence(evidence, policy).ok, true);
+
+    const badSource = structuredClone(evidence);
+    badSource.events[0].source = 'bogus';
+    assert.equal(verifyEvidence(badSource, policy).ok, false);
+
+    const badObserve = structuredClone(evidence);
+    badObserve.events[0].enforced = true;
+    assert.equal(verifyEvidence(badObserve, policy).ok, false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 const tcases = JSON.parse(fs.readFileSync(path.join(root, 'tests/t1-t20-offline.json'), 'utf8'));
