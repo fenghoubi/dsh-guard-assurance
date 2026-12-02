@@ -49,6 +49,13 @@ The P0 bundle is a no-op by default; these results verify loading/model/tool/
 permission plumbing plus optional observation, not runtime policy enforcement.
 Pin profile dependencies to the same DSH version. See `COMPATIBILITY.md`.
 
+## Docs
+
+- `docs/COVERAGE.md` — what is and is not covered.
+- `docs/PRIVACY.md` — command text sensitivity, retention, deletion.
+- `docs/THREAT-MODEL.md` — guarantees, non-guarantees, abuse cases.
+- `docs/OPERATOR-GUIDE.md` — enable, convert, verify, clean up.
+
 ## License
 
 MIT. See `LICENSE`.

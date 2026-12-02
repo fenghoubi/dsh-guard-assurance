@@ -24,6 +24,7 @@
     "POC-README.md",
     "COMPATIBILITY.md",
     "CHANGELOG.md",
+    "docs",
     "LICENSE"
   ],
   "engines": {
