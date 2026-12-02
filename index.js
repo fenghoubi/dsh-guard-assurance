@@ -3,6 +3,7 @@
 // pre-execute calls. It never denies, asks, cancels, or rewrites a tool call.
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { loadPolicy, evaluate } from './lib/policy.mjs';
 
 export const name = 'dsh-guard-assurance';
 
@@ -10,7 +11,7 @@ export const name = 'dsh-guard-assurance';
  * Validate the row config and optionally register an observe-only recorder.
  *
  * @param {object} ctx Cordis context.
- * @param {{ policyFile?: string, evidenceDir?: string, observe?: boolean }} [config]
+ * @param {{ policyFile?: string, evidenceDir?: string, observe?: boolean, enforce?: boolean }} [config]
  */
 export function apply(ctx, config = {}) {
   if (config === null || typeof config !== 'object' || Array.isArray(config)) {
@@ -25,22 +26,53 @@ export function apply(ctx, config = {}) {
   if (config.observe !== undefined && typeof config.observe !== 'boolean') {
     throw new Error('dsh-guard-assurance: observe must be a boolean when set');
   }
-  if (config.observe !== true) return; // P0 default: no hooks, no writes.
+  if (config.enforce !== undefined && typeof config.enforce !== 'boolean') {
+    throw new Error('dsh-guard-assurance: enforce must be a boolean when set');
+  }
+  const observe = config.observe === true;
+  const enforce = config.enforce === true;
+  if (!observe && !enforce) return; // default: no hooks, no writes.
 
-  if (!config.evidenceDir) {
+  if (observe && !config.evidenceDir) {
     throw new Error('dsh-guard-assurance: evidenceDir is required when observe is true');
   }
+  if (enforce && !config.policyFile) {
+    throw new Error('dsh-guard-assurance: policyFile is required when enforce is true');
+  }
   if (typeof ctx?.on !== 'function') {
-    throw new Error('dsh-guard-assurance: ctx.on is required when observe is true');
+    throw new Error('dsh-guard-assurance: ctx.on is required when observe/enforce is enabled');
+  }
+
+  let policy;
+  if (enforce) {
+    try {
+      policy = loadPolicy(config.policyFile);
+    } catch (err) {
+      throw new Error(`dsh-guard-assurance: cannot load policyFile: ${err.message}`);
+    }
   }
 
   ctx.on('tools/pre-execute', async (exec, next) => {
+    let decision;
     try {
-      if (exec?.name === 'pwsh') {
-        await record(exec, config.evidenceDir);
+      if (enforce && exec?.name === 'pwsh') {
+        decision = evaluate(policy, { tool: 'pwsh', command: commandOf(exec) });
       }
     } catch {
-      // Observation must never change tool behavior.
+      // A policy evaluation failure must not silently allow a tracked call.
+      if (enforce && exec?.name === 'pwsh') return { kind: 'deny', reason: 'policy evaluation failed (fail-closed)' };
+    }
+    if (observe) {
+      try {
+        if (exec?.name === 'pwsh') await record(exec, config.evidenceDir);
+      } catch {
+        // Observation must never change tool behavior.
+      }
+    }
+    if (enforce && exec?.name === 'pwsh') {
+      if (decision?.decision === 'deny') return { kind: 'deny', reason: decision.reason ?? 'policy deny' };
+      if (decision?.decision === 'ask') return { kind: 'ask', reason: decision.reason ?? 'policy ask' };
+      if (decision?.decision === 'unknown') return { kind: 'deny', reason: 'unknown policy decision (fail-closed)' };
     }
     return next();
   });

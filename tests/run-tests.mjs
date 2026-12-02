@@ -145,6 +145,47 @@ ok('observe JSONL converts to verifiable evidence', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+await okAsync('enforce deny/ask/allow semantics (pwsh only)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-guard-enforce-'));
+  try {
+    const policyFile = path.join(dir, 'policy.json');
+    fs.writeFileSync(policyFile, JSON.stringify({
+      schema_version: 'g3-policy/v0', id: 'test-policy', version: '0.1.0',
+      coverage: { tools: ['pwsh'], not_covered: ['file', 'ptc', 'outer'] },
+      default_decision: 'deny',
+      rules: [
+        { id: 'allow-ls', match: { type: 'literal', value: 'Get-ChildItem' }, decision: 'allow', reason: 'allow read-only' },
+        { id: 'ask-node', match: { type: 'literal', value: 'node' }, decision: 'ask', reason: 'ask node' },
+      ],
+    }));
+    let handler;
+    const ctx = { on(event, fn) { assert.equal(event, 'tools/pre-execute'); handler = fn; return () => {}; } };
+    applyPlugin(ctx, { enforce: true, policyFile });
+
+    let nextCalled = false;
+    const denied = await handler({ name: 'pwsh', arguments: { command: 'rm -rf x' } }, async () => { nextCalled = true; return { kind: 'allow' }; });
+    assert.equal(denied.kind, 'deny');
+    assert.equal(nextCalled, false);
+
+    const allowed = await handler({ name: 'pwsh', arguments: { command: 'Get-ChildItem' } }, async () => { nextCalled = true; return { kind: 'allow' }; });
+    assert.equal(allowed.kind, 'allow');
+    assert.equal(nextCalled, true);
+
+    const asked = await handler({ name: 'pwsh', arguments: { command: 'node script.js' } }, async () => { nextCalled = true; return { kind: 'allow' }; });
+    assert.equal(asked.kind, 'ask');
+
+    const other = await handler({ name: 'file', arguments: {} }, async () => ({ kind: 'allow' }));
+    assert.equal(other.kind, 'allow');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+await okAsync('enforce requires policyFile; default remains off', async () => {
+  let registered = false;
+  applyPlugin({ on() { registered = true; return () => {}; } }, {});
+  assert.equal(registered, false);
+  assert.throws(() => applyPlugin({ on() {} }, { enforce: true }), /policyFile is required/);
+});
+
 const tcases = JSON.parse(fs.readFileSync(path.join(root, 'tests/t1-t20-offline.json'), 'utf8'));
 ok('T1-T20 offline subset', () => {
   const offline = tcases.filter((c) => c.offline === true);
