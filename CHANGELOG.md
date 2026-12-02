@@ -9,5 +9,7 @@
 - P1-C observe-only `tools/pre-execute` recorder (default off) and
   `tools/observe-to-evidence.mjs`; verifier checks source/mode/enforced/outcome
   semantics. No enforcement, no deny/ask/rewrite.
+- P1-D optional `pwsh` enforcement (`enforce: true`, `askMode` default `deny`),
+  dual-runtime live validation; file/PTC/outer remain uncovered.
 - Documentation synced with the tested runtime versions and P0 boundaries.
 - No runtime enforcement, no Auto, no Full access, no file/PTC/outer coverage.

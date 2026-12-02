@@ -18,6 +18,25 @@ default profile.
 - Only `pwsh` pre-execute calls are recorded.
 - The hook always calls `next()`; it never denies/asks/rewrites.
 
+## 1b. Enable pwsh enforcement (isolated profile, optional)
+
+```yaml
+- id: dsh-guard-assurance
+  name: '@local/dsh-guard-assurance'
+  config:
+    policyFile: <ABSOLUTE_POLICY_PATH>
+    observe: true
+    enforce: true
+    askMode: deny          # default; fail-closed
+    evidenceDir: <LOCAL_EVIDENCE_DIR>
+```
+
+- `enforce` defaults off; enabling requires an absolute `policyFile`.
+- Only `pwsh`; `deny` blocks; `ask` is **denied by default** (`askMode: deny`).
+- `askMode: native` returns DSH native ask; only use it when a real approval
+  answerer/UI exists. In 0.2.2 headless, native ask was observed to execute.
+- No rewrite/UI/gateway; file/PTC/outer remain uncovered.
+
 ## 2. Run a harmless task
 
 Use a writable workspace (not a protected system directory):

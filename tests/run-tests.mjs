@@ -145,8 +145,26 @@ ok('observe JSONL converts to verifiable evidence', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-await okAsync('enforce deny/ask/allow semantics (pwsh only)', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-guard-enforce-'));
+ok('enforce JSONL converts to enforced evidence', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-guard-enforce-evidence-'));
+  try {
+    const observed = path.join(dir, 'observed.jsonl');
+    fs.writeFileSync(observed, JSON.stringify({
+      event_id: 'call-3', ts: '2026-12-03T00:00:00.000Z', source: 'dsh-guard-assurance',
+      source_ref: 'call-3', tool: 'pwsh', command: 'node -e "console.log(123)"',
+      decision: 'deny', reason: 'enforced deny', mode: 'enforce',
+      enforced: true, policy_decision: 'deny', actual_outcome: 'blocked',
+    }) + '\n');
+    const evidence = convertObserved({ observed, policy: path.join(root, 'policies/example-pwsh-policy.json'), receiptId: 'rcpt-enforce' });
+    assert.equal(evidence.events[0].mode, 'enforce');
+    assert.equal(evidence.events[0].enforced, true);
+    assert.equal(evidence.events[0].decision, 'deny');
+    assert.equal(evidence.events[0].actual_outcome, 'blocked');
+    assert.equal(verifyEvidence(evidence, policy).ok, true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+await okAsync('enforce deny/ask/allow semantics (pwsh only)', async () => {  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-guard-enforce-'));
   try {
     const policyFile = path.join(dir, 'policy.json');
     fs.writeFileSync(policyFile, JSON.stringify({
@@ -160,7 +178,7 @@ await okAsync('enforce deny/ask/allow semantics (pwsh only)', async () => {
     }));
     let handler;
     const ctx = { on(event, fn) { assert.equal(event, 'tools/pre-execute'); handler = fn; return () => {}; } };
-    applyPlugin(ctx, { enforce: true, policyFile });
+    applyPlugin(ctx, { enforce: true, policyFile, askMode: 'native' });
 
     let nextCalled = false;
     const denied = await handler({ name: 'pwsh', arguments: { command: 'rm -rf x' } }, async () => { nextCalled = true; return { kind: 'allow' }; });
@@ -176,6 +194,15 @@ await okAsync('enforce deny/ask/allow semantics (pwsh only)', async () => {
 
     const other = await handler({ name: 'file', arguments: {} }, async () => ({ kind: 'allow' }));
     assert.equal(other.kind, 'allow');
+
+    let defaultAskHandler;
+    const ctxDefault = { on(event, fn) { defaultAskHandler = fn; return () => {}; } };
+    applyPlugin(ctxDefault, { enforce: true, policyFile });
+    let defaultNext = false;
+    const defaultAsk = await defaultAskHandler({ name: 'pwsh', arguments: { command: 'node script.js' } }, async () => { defaultNext = true; return { kind: 'allow' }; });
+    assert.equal(defaultAsk.kind, 'deny');
+    assert.match(defaultAsk.reason, /native approval disabled/);
+    assert.equal(defaultNext, false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

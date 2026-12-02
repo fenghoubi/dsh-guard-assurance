@@ -115,4 +115,14 @@ node verifier/verify.mjs --evidence examples/evidence-valid.json --policy polici
 - 实测：0.2.1-rc.3 与 0.2.2-rc.5 各一次 observe→convert→verify，均 `VERIFY OK`；工具未被拦截。
 - 限制：不是 enforcement；命令文本可能敏感，仅本地；文件/PTC/outer 未覆盖。
 
+## 11. P1-D pwsh enforcement（默认关闭）
+
+- `enforce: true` + `policyFile`：仅 `pwsh`，`deny`/`ask`/`allow`；`unknown` fail-closed。
+- `askMode` 默认 **`deny`**（fail-closed）；`askMode: native` 才返回 DSH native ask。
+- 0.2.1-rc.3 live：allow 执行、deny 拦截、native ask 无回答方不执行。
+- 0.2.2-rc.5 live：allow 执行、deny 拦截；**native ask 在 headless 被执行**，故默认改 deny，复测 ask 被拦截。
+- 证据：`mode=enforce`、`enforced=true`、`policy_decision`、`actual_outcome=blocked`（deny）。
+- 不覆盖文件/PTC/outer；无 UI/网关/rewrite；测试 18/18。
+
+
 

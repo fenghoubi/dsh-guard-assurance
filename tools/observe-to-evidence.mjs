@@ -9,7 +9,9 @@ export function convert({ observed, policy, receiptId = 'rcpt-observed' }) {
   const lines = fs.readFileSync(observed, 'utf8').split(/\r?\n/).filter((l) => l.trim() !== '');
   const drafts = lines.map((line) => {
     const rec = JSON.parse(line);
-    const result = evaluate(policyObj, { tool: rec.tool, command: rec.command });
+    const enforce = rec.mode === 'enforce';
+    const result = enforce ? null : evaluate(policyObj, { tool: rec.tool, command: rec.command });
+    const policyDecision = rec.policy_decision ?? result?.decision ?? 'unknown';
     return {
       event_id: String(rec.event_id ?? rec.source_ref ?? ''),
       ts: rec.ts,
@@ -17,12 +19,14 @@ export function convert({ observed, policy, receiptId = 'rcpt-observed' }) {
       source_ref: String(rec.source_ref ?? rec.event_id ?? ''),
       tool: String(rec.tool ?? 'unknown'),
       command: String(rec.command ?? ''),
-      decision: 'unknown',
-      reason: `observed pre-execute; offline policy=${result.decision}: ${result.reason} (not the runtime decision)`,
-      mode: 'observe',
-      enforced: false,
-      policy_decision: result.decision,
-      actual_outcome: 'unknown',
+      decision: enforce ? String(rec.decision ?? 'unknown') : 'unknown',
+      reason: enforce
+        ? `enforced pre-execute (${String(rec.decision ?? 'unknown')}; policy=${policyDecision}; no execution if deny)`
+        : `observed pre-execute; offline policy=${result.decision}: ${result.reason} (not the runtime decision)`,
+      mode: enforce ? 'enforce' : 'observe',
+      enforced: enforce,
+      policy_decision: policyDecision,
+      actual_outcome: enforce ? String(rec.actual_outcome ?? 'unknown') : 'unknown',
     };
   });
   return buildEvidence(policyObj, drafts, {

@@ -44,10 +44,13 @@ Validated in isolated profiles against:
 - P1-C observe-only (`observe: true`, default off) — recorded `pwsh`
   pre-execute calls and converted them to verifiable evidence on both runtimes;
   the hook never denies/asks/rewrites.
+- P1-D `pwsh` enforcement (`enforce: true`, default off) — deny/ask/allow;
+  `askMode` defaults to `deny` (fail-closed). File/PTC/outer remain uncovered.
 
 The P0 bundle is a no-op by default; these results verify loading/model/tool/
-permission plumbing plus optional observation, not runtime policy enforcement.
-Pin profile dependencies to the same DSH version. See `COMPATIBILITY.md`.
+permission plumbing plus optional observation/enforcement, not a sandbox or
+certification. Pin profile dependencies to the same DSH version. See
+`COMPATIBILITY.md`.
 
 ## Docs
 

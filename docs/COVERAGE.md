@@ -1,38 +1,50 @@
 # Coverage
 
-This document states exactly what the P0/P1-C bundle does and does not cover.
-It is deliberately narrower than a permission gateway.
+This document states exactly what the P0/P1-C/P1-D bundle does and does not
+cover. It is deliberately narrower than a permission gateway.
 
-| Surface | P0 default | P1-C observe | Enforcement |
+| Surface | Default | Observe (`observe: true`) | Enforce (`enforce: true`) |
 |---|---|---|---|
-| `pwsh` pre-execute | no hook | records command (if `observe: true`) | **not implemented** |
-| `pwsh` policy decision | offline only | offline `policy_decision` | not applied at runtime |
+| `pwsh` pre-execute | no hook | records command | evaluates policy; can deny/ask |
+| `pwsh` policy decision | offline only | offline `policy_decision` | applied at runtime |
+| `ask` behavior | n/a | n/a | **default deny (fail-closed)**; `askMode: native` returns DSH native ask |
 | File tools | not covered | not covered | not covered |
 | PTC / `run_code` | not covered | not covered | not covered |
 | Outer transport | not covered | not covered | not covered |
-| Approval / `ask` | not implemented | not implemented | not implemented |
+| UI / gateway | not implemented | not implemented | not implemented |
 | Auto review | not used | not used | not used |
 | Full access | not used | not used | not used |
-| UI / gateway | not implemented | not implemented | not implemented |
-| Evidence export | offline CLI | `observed.jsonl` → `evidence-observed.json` | n/a |
-| Offline verifier | yes | yes | n/a |
+| Evidence export | offline CLI | `observed.jsonl` → `evidence-observed.json` | same (mode=enforce records) |
+| Offline verifier | yes | yes | yes |
 
 ## What the evidence can prove
 
 - The recorded command text existed at observation time.
 - The evidence object is internally consistent (hash chain, policy provenance,
   receipt hash) and passes the verifier's checks.
+- For `mode=enforce` records, the plugin's policy decision and its own
+  `actual_outcome` (`blocked` only for deny).
 
 ## What it cannot prove
 
-- That DSH actually denied/allowed the call: observe mode never decides.
-- That the OS executed the command as recorded.
+- That the OS executed/allowed the command exactly as recorded.
+- That a `blocked` outcome was not later overridden by another component.
 - That the evidence was not rebuilt wholesale by the same user.
 - Coverage of file/PTC/outer, Auto, or Full access.
+
+## Runtime notes (validated 2026-12-03)
+
+- `0.2.1-rc.3`: native `ask` without an approval channel failed closed; with
+  `askMode` default `deny` it is denied by the plugin.
+- `0.2.2-rc.5`: native `ask` was observed to **execute** in headless
+  `workspace-write`; therefore the default is `deny` (fail-closed). Only set
+  `askMode: native` when a real approval UI/answerer is present.
+- Enforcement is `pwsh` only; file/PTC/outer remain uncovered.
 
 ## Rules
 
 - `mode=observe` + `enforced=false`; `decision=unknown`;
-- `policy_decision` is an offline opinion, not the runtime decision;
-- `actual_outcome=unknown` at pre-execute (the hook does not see the result);
+- `mode=enforce` + `enforced=true`; deny records `actual_outcome=blocked`;
+- `policy_decision` is the policy opinion; `decision` is the plugin's enforced
+  decision (deny/ask/allow) for enforce records;
 - do not describe this bundle as a sandbox, gateway, or certification.

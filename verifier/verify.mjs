@@ -78,6 +78,8 @@ export function verifyEvidence(evidence, policy, options = {}) {
       if (event?.actual_outcome !== undefined && !OUTCOMES.has(event.actual_outcome)) errors.push(`event[${i}] actual_outcome invalid: ${String(event.actual_outcome)}`);
       if (event?.mode === 'observe' && event?.enforced === true) errors.push(`event[${i}] observe mode cannot be enforced`);
       if (event?.mode === 'observe' && event?.actual_outcome === 'blocked') errors.push(`event[${i}] observe mode cannot report blocked`);
+      if (event?.mode === 'enforce' && event?.enforced !== true) errors.push(`event[${i}] enforce mode must set enforced=true`);
+      if (event?.actual_outcome === 'blocked' && event?.decision !== 'deny') errors.push(`event[${i}] blocked outcome requires decision=deny`);
       if (event?.mode === 'observe' && event?.decision !== 'unknown') warnings.push(`event[${i}] observe mode should keep decision=unknown (got ${event?.decision})`);
       if (event?.seq !== i + 1) errors.push(`event[${i}] seq must be ${i + 1}`);
       if (seen.has(event?.event_id)) errors.push(`duplicate event_id: ${event?.event_id}`);
