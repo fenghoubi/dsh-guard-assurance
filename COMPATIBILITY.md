@@ -9,6 +9,19 @@ exists (the P0 `index.js` is intentionally a no-op).
 |---|---|---|---|---|
 | `0.2.1-rc.3` | base + `@local/dsh-guard-assurance` + `dsh-headless` | matching `0.2.1-rc.3` | **PASS**: live task, stdout `123` | 2026-12-02 |
 | `0.2.2-rc.5` | base + `@local/dsh-guard-assurance` + `dsh-headless` | matching `0.2.2-rc.5` | **PASS**: live task, stdout `123` | 2026-12-02 |
+| `0.2.3-alpha.3` (alpha) | base + plugin + headless | matching alpha | **PASS bounded**: allow/deny/ask-default-deny | 2026-12-03 |
+
+`0.2.2-rc.5` is the current npm `latest`; `0.2.3-alpha.3` is the `alpha` tag,
+not the latest stable.
+
+## Ask anomaly (0.2.2 headless)
+
+- With `askMode: native`, the plugin returned `ask`, but 0.2.2 headless
+  **executed** the call; 0.2.1 failed closed and 0.2.3-alpha with the default
+  `askMode: deny` blocked it.
+- `askMode` therefore defaults to **`deny`** (fail-closed). Use `native` only
+  with a real approval UI/answerer.
+- GUI/daily ask behavior was not tested; do not infer it from headless.
 
 ## Rules
 

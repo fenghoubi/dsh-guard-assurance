@@ -40,7 +40,9 @@ reported as `unknown` by the policy evaluator.
 Validated in isolated profiles against:
 
 - DSH `0.2.1-rc.3` — live headless task, local tool call, stdout `123`.
-- DSH `0.2.2-rc.5` — live headless task, local tool call, stdout `123`.
+- DSH `0.2.2-rc.5` (npm `latest`) — live headless task, local tool call, stdout `123`.
+- DSH `0.2.3-alpha.3` (`alpha`) — allow/deny/ask-default-deny; native ask
+  behavior not claimed.
 - P1-C observe-only (`observe: true`, default off) — recorded `pwsh`
   pre-execute calls and converted them to verifiable evidence on both runtimes;
   the hook never denies/asks/rewrites.

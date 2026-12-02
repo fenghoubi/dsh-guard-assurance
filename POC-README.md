@@ -98,6 +98,7 @@ node verifier/verify.mjs --evidence examples/evidence-valid.json --policy polici
 |---|---|---|
 | `0.2.1-rc.3` | `guard-poc` | **PASS**：headless live，local `node` 工具，stdout `123` |
 | `0.2.2-rc.5` | `guard-poc-022` | **PASS**：headless live，local `node` 工具，stdout `123` |
+| `0.2.3-alpha.3` (alpha) | `guard-poc-023` | **PASS bounded**：allow/deny/ask-default-deny；证据 18 events / `VERIFY OK` |
 
 - 每个 profile 的 headless/credentials 包与 runtime 精确同版本；不混装。
 - `0.2.1-rc.3` 的 headless 不支持 `--permission-mode`；权限来自 profile 默认 preset。

@@ -39,6 +39,8 @@ cover. It is deliberately narrower than a permission gateway.
 - `0.2.2-rc.5`: native `ask` was observed to **execute** in headless
   `workspace-write`; therefore the default is `deny` (fail-closed). Only set
   `askMode: native` when a real approval UI/answerer is present.
+- `0.2.3-alpha.3`: allow/deny/ask-default-deny validated; native `ask` not
+  re-tested on alpha. `0.2.2-rc.5` remains npm `latest`; alpha is not stable.
 - Enforcement is `pwsh` only; file/PTC/outer remain uncovered.
 
 ## Rules

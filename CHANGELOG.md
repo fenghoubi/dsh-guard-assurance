@@ -11,5 +11,7 @@
   semantics. No enforcement, no deny/ask/rewrite.
 - P1-D optional `pwsh` enforcement (`enforce: true`, `askMode` default `deny`),
   dual-runtime live validation; file/PTC/outer remain uncovered.
+- `0.2.3-alpha.3` alpha validation: allow/deny/ask-default-deny; `askMode:
+  native` anomaly documented (0.2.2 headless executed ask; default is deny).
 - Documentation synced with the tested runtime versions and P0 boundaries.
 - No runtime enforcement, no Auto, no Full access, no file/PTC/outer coverage.
