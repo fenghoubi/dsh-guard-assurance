@@ -22,6 +22,8 @@
     "README.md",
     "SECURITY.md",
     "POC-README.md",
+    "COMPATIBILITY.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {

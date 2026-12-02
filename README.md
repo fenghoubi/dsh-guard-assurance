@@ -35,6 +35,17 @@ Policy coverage is intentionally limited to `pwsh` command rules. File tools,
 PTC (`run_code`), and outer transport side effects are **not covered** and are
 reported as `unknown` by the policy evaluator.
 
+## Compatibility
+
+Validated in isolated profiles against:
+
+- DSH `0.2.1-rc.3` — live headless task, local tool call, stdout `123`.
+- DSH `0.2.2-rc.5` — live headless task, local tool call, stdout `123`.
+
+The P0 bundle is a no-op; these results verify loading/model/tool/permission
+plumbing, not runtime policy enforcement. Pin profile dependencies to the same
+DSH version. See `COMPATIBILITY.md`.
+
 ## License
 
 MIT. See `LICENSE`.

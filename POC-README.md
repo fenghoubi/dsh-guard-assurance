@@ -91,3 +91,16 @@ node verifier/verify.mjs --evidence examples/evidence-valid.json --policy polici
 ## 8. 边界
 
 不判 G-3；不构成 C9/readiness/scope；不替代外部审阅；不宣称通过。插件安装/试用属 P1，须隔离 profile 与用户授权。
+
+## 9. P1-B 版本验证（2026-12-02）
+
+| DSH runtime | 隔离 profile | 结果 |
+|---|---|---|
+| `0.2.1-rc.3` | `guard-poc` | **PASS**：headless live，local `node` 工具，stdout `123` |
+| `0.2.2-rc.5` | `guard-poc-022` | **PASS**：headless live，local `node` 工具，stdout `123` |
+
+- 每个 profile 的 headless/credentials 包与 runtime 精确同版本；不混装。
+- `0.2.1-rc.3` 的 headless 不支持 `--permission-mode`；权限来自 profile 默认 preset。
+- 两版本均未改默认 profile；插件仍为 no-op，未产生运行时拦截。
+- 不覆盖文件/PTC/outer；不声称认证/全工具保护。详见 `COMPATIBILITY.md`。
+

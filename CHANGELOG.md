@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0-poc — 2026-12-02
+
+- P0 bundle skeleton, policy/evidence schemas, offline verifier, read-only
+  adapters (synthetic fixtures), and 12 offline tests.
+- Compatibility validation recorded for DSH `0.2.1-rc.3` and `0.2.2-rc.5`
+  in isolated profiles (live headless task, local tool call, stdout `123`).
+- Documentation synced with the tested runtime versions and P0 boundaries.
+- No runtime enforcement, no Auto, no Full access, no file/PTC/outer coverage.
