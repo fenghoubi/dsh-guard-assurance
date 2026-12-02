@@ -68,6 +68,18 @@ ok('hook-audit adapter filters to PreToolUse', () => {
   const drafts = hookAudit.adapt(fs.readFileSync(path.join(root, 'adapters/samples/hook-audit.jsonl'), 'utf8'));
   assert.equal(drafts.length, 2); assert.equal(drafts[0].decision, 'deny'); assert.equal(drafts[1].decision, 'allow');
 });
+ok('hook-audit adapter accepts installed PreToolUse + cmd_preview', () => {
+  const line = JSON.stringify({
+    ts: '2026-11-04T05:30:11.2053754Z', event: 'PreToolUse', decision: 'deny',
+    cmd_preview: 'powershell -enc VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIABUADEAUABSAE8AQgBFAA==',
+    cmd_sha256: 'a'.repeat(64), rules: ['T1-INLINE-PS'],
+  });
+  const drafts = hookAudit.adapt(line + '\n');
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].tool, 'unknown');
+  assert.equal(drafts[0].command, 'powershell -enc VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIABUADEAUABSAE8AQgBFAA==');
+  assert.equal(drafts[0].decision, 'deny');
+});
 
 const tcases = JSON.parse(fs.readFileSync(path.join(root, 'tests/t1-t20-offline.json'), 'utf8'));
 ok('T1-T20 offline subset', () => {
