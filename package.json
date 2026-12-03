@@ -34,7 +34,8 @@
     "KNOWN-ISSUES.md",
     "CONTRIBUTING.md",
     "docs",
-    "LICENSE"
+    "LICENSE",
+    "BACKLOG.md"
   ],
   "engines": {
     "node": ">=20"
