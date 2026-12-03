@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1-poc — 2026-12-03
+
+- Added `policies/desktop-pwsh-policy.json` (desktop operational allowlist:
+  read-only `Get-*`/pipeline surface, git read-only queries, `pnpm test`,
+  `node --version`, and three fixed evidence scripts; explicit deny rules for
+  mutation/network/process/script-block/redirection/command-substitution).
+- Desktop 0.2.2-rc.5 validation: observe evidence `VERIFY OK`; enforce
+  allow/deny live 2/2 (T1 remains the primary command gate); profile patch
+  hot-reload confirmed for enable/rollback.
+- `SHA256SUMS.txt` updated; package version bumped for the pre-distribution
+  build. Evidence engine version stays `0.1.0-poc` (schema-compatible).
+- No web profile sync, no Auto/Full access, no file/PTC/outer coverage.
+
 ## 0.1.0-poc — 2026-12-02
 
 - P0 bundle skeleton, policy/evidence schemas, offline verifier, read-only

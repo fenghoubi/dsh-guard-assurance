@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-guard-assurance",
-  "version": "0.1.0-poc",
+  "version": "0.1.1-poc",
   "private": true,
   "description": "P0 assurance/evidence companion skeleton for DeepSeek Harness (pwsh policy + offline verifier)",
   "type": "module",

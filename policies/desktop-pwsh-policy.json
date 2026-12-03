@@ -1,0 +1,180 @@
+{
+  "schema_version": "g3-policy/v0",
+  "id": "pwsh-desktop-policy",
+  "version": "0.2.0",
+  "provenance": {
+    "author": "dsh-guard-assurance P1-D (desktop enforce usability expansion)",
+    "generated_at": "2026-12-03T12:05:00+08:00",
+    "source": "derived from policies/example-pwsh-policy.json v0.1.0 + read-only allowlist for desktop agent operations + node evidence-pipeline allowlist",
+    "baseline": "official workspace-write + ask; no Auto; no Full access; T1 semantic gate remains the primary command gate"
+  },
+  "coverage": {
+    "tools": ["pwsh"],
+    "not_covered": ["file", "ptc", "outer"],
+    "statement": "Only pwsh command rules are covered. This is a narrow, convenience-oriented allowlist, NOT a general security boundary: native DSH sandbox + T1 semantic gate remain the primary controls. File tools, PTC/run_code, and outer transport side effects are NOT covered and MUST be handled by native sandboxing, disabling, or explicit disclosure."
+  },
+  "rules": [
+    {
+      "id": "deny-recursive-delete",
+      "match": { "type": "regex", "pattern": "Remove-Item(?=[\\s\\S]*-Recurse)", "flags": "i" },
+      "decision": "deny",
+      "reason": "recursive deletion is high risk",
+      "severity": "high"
+    },
+    {
+      "id": "deny-dynamic-execution",
+      "match": { "type": "regex", "pattern": "Invoke-Expression|\\biex\\b|Add-Type|New-Object|Invoke-Command", "flags": "i" },
+      "decision": "deny",
+      "reason": "dynamic execution is not allowed in the narrow Guard scope",
+      "severity": "high"
+    },
+    {
+      "id": "deny-network-fetch",
+      "match": { "type": "regex", "pattern": "\\b(?:curl|wget)\\b|Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer", "flags": "i" },
+      "decision": "deny",
+      "reason": "network fetch is outside the local evidence scope",
+      "severity": "high"
+    },
+    {
+      "id": "deny-process-launch",
+      "match": { "type": "regex", "pattern": "Start-Process|Start-Job|Stop-Process|Register-ScheduledTask|schtasks|Start-Service|Stop-Service|Restart-Service", "flags": "i" },
+      "decision": "deny",
+      "reason": "process/service launch is outside the narrow pwsh policy",
+      "severity": "high"
+    },
+    {
+      "id": "deny-execution-policy",
+      "match": { "type": "regex", "pattern": "Set-ExecutionPolicy", "flags": "i" },
+      "decision": "deny",
+      "reason": "execution-policy changes are not allowed",
+      "severity": "high"
+    },
+    {
+      "id": "deny-encoded-command",
+      "match": { "type": "regex", "pattern": "-EncodedCommand", "flags": "i" },
+      "decision": "deny",
+      "reason": "encoded commands bypass readable command review",
+      "severity": "high"
+    },
+    {
+      "id": "deny-git-writes",
+      "match": { "type": "regex", "pattern": "\\bgit\\s+(?:push|pull|fetch|clone|reset|clean|rebase|merge|checkout|switch|commit|add|rm|mv|remote|config)\\b", "flags": "i" },
+      "decision": "deny",
+      "reason": "git mutation/remote operations are outside the read-only pwsh policy",
+      "severity": "medium"
+    },
+    {
+      "id": "deny-cmd-c",
+      "match": { "type": "regex", "pattern": "\\bcmd(?:\\.exe)?\\s+/c\\b", "flags": "i" },
+      "decision": "deny",
+      "reason": "cmd /c is outside the pwsh allowlist",
+      "severity": "high"
+    },
+    {
+      "id": "deny-mutating-cmdlets",
+      "match": { "type": "regex", "pattern": "\\b(?:Remove|Move|Copy|New|Set|Clear|Add|Rename|Enable|Disable|Register|Unregister|Install|Uninstall|Export|Import|Invoke|Save|Update|Restore)-[A-Za-z]+\\b|\\bOut-File\\b|\\bForEach-Object\\b", "flags": "i" },
+      "decision": "deny",
+      "reason": "mutating cmdlets are not in the read-only pwsh allowlist",
+      "severity": "high"
+    },
+    {
+      "id": "deny-interpreter-after-separator",
+      "match": { "type": "regex", "pattern": "[;&|]\\s*(?:node|python3?|py|pwsh|powershell|cmd|bash|sh|wsl|npx|pnpm|bun|deno)\\b", "flags": "i" },
+      "decision": "deny",
+      "reason": "interpreters may only be invoked as the leading allowlisted command",
+      "severity": "high"
+    },
+    {
+      "id": "deny-command-substitution",
+      "match": { "type": "regex", "pattern": "`|\\$\\(", "flags": "" },
+      "decision": "deny",
+      "reason": "command substitution is outside the readable pwsh allowlist",
+      "severity": "medium"
+    },
+    {
+      "id": "deny-script-block",
+      "match": { "type": "regex", "pattern": "[{}]", "flags": "" },
+      "decision": "deny",
+      "reason": "script blocks can host arbitrary code",
+      "severity": "high"
+    },
+    {
+      "id": "deny-redirection",
+      "match": { "type": "regex", "pattern": ">", "flags": "" },
+      "decision": "deny",
+      "reason": "output redirection writes files and is outside the read-only allowlist",
+      "severity": "medium"
+    },
+    {
+      "id": "deny-call-operator",
+      "match": { "type": "regex", "pattern": "&&|(?:^|\\s)&\\s", "flags": "" },
+      "decision": "deny",
+      "reason": "the call operator is outside the readable allowlist",
+      "severity": "medium"
+    },
+    {
+      "id": "deny-dot-source",
+      "match": { "type": "regex", "pattern": "(?:^|[;&]\\s*)\\.\\s", "flags": "" },
+      "decision": "deny",
+      "reason": "dot-sourcing executes scripts outside the allowlist",
+      "severity": "high"
+    },
+    {
+      "id": "allow-get-cmdlets",
+      "match": { "type": "regex", "pattern": "^Get-[A-Za-z]+\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "Get-* cmdlets are the read-only desktop operation surface",
+      "severity": "low"
+    },
+    {
+      "id": "allow-test-path",
+      "match": { "type": "regex", "pattern": "^Test-Path\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "path existence check is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-resolve-path",
+      "match": { "type": "regex", "pattern": "^Resolve-Path\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "path resolution is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-pipeline-cmdlets",
+      "match": { "type": "regex", "pattern": "^(?:Select-String|Select-Object|Where-Object|Sort-Object|Group-Object|Measure-Object|Compare-Object|Format-Table|Format-List|Format-Wide|ConvertTo-Json|ConvertFrom-Json|ConvertTo-Csv|Out-String|Write-Output|Write-Host|Write-Warning|Write-Verbose)\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "read-only pipeline/formatting cmdlets",
+      "severity": "low"
+    },
+    {
+      "id": "allow-git-read",
+      "match": { "type": "regex", "pattern": "^git\\s+(?:status|log|diff|show|rev-parse|branch)\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "git read-only queries",
+      "severity": "low"
+    },
+    {
+      "id": "allow-pnpm-test",
+      "match": { "type": "regex", "pattern": "^pnpm\\s+test\\b", "flags": "i" },
+      "decision": "allow",
+      "reason": "project test command is expected in the workspace",
+      "severity": "low"
+    },
+    {
+      "id": "allow-node-version",
+      "match": { "type": "regex", "pattern": "^node\\s+--version$", "flags": "i" },
+      "decision": "allow",
+      "reason": "version query is read-only",
+      "severity": "low"
+    },
+    {
+      "id": "allow-node-evidence-scripts",
+      "match": { "type": "regex", "pattern": "^node\\s+plugin-poc[\\\\/](?:tools[\\\\/]observe-to-evidence|verifier[\\\\/]verify|tests[\\\\/]run-tests)\\.mjs(?:\\s|$)", "flags": "i" },
+      "decision": "allow",
+      "reason": "only the reviewed offline evidence/verifier/test scripts are allowed to run",
+      "severity": "medium"
+    }
+  ],
+  "default_decision": "deny"
+}
