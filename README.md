@@ -1,66 +1,78 @@
-# dsh-guard-assurance (P0 skeleton)
+# dsh-guard-assurance
 
-A **P0 skeleton** for a DeepSeek Harness assurance/evidence companion. It is a
-Host-only bundle (`dsh.bundle.patch`) that currently performs **no runtime
-enforcement** and **no Auto / Full access** behavior. The evidence layer is an
-offline, read-only Node CLI plus schemas, adapters, and tests.
+Pre-release PoC (0.1.1-poc). The repository stays private until an explicit
+public release decision. This is not a certification or a general sandbox.
 
-## What this is
+A DeepSeek Harness assurance and evidence companion:
 
-- A bundle skeleton installable into an **isolated** profile in P1.
-- A policy schema for the narrow Guard `pwsh` scope.
-- An evidence schema (v0) for decision events, policy provenance, and receipts.
-- An independent offline verifier with negative tests (tampering, missing
-  event, reverse timestamps, version mismatch).
-- Read-only mapping adapters for approval logs, perm-gate events, and
-  hook-audit (fixtures are synthetic; official formats must be confirmed).
+- optional observe-only recording of `pwsh` pre-execute calls;
+- optional narrow `pwsh` deny/ask enforcement (default off, `askMode: deny`);
+- policy and evidence schemas, an offline verifier, and read-only adapters for
+  approval, perm-gate, and hook-audit logs.
 
-## What this is not
+It is not a permission gateway, approval UI, sandbox, Auto review replacement,
+or Full-access layer.
 
-- Not a general permission gateway, approval UI, or runtime sandbox.
-- **Not** coverage for file tools, PTC, or outer `run_code` side effects.
-- Not Auto review, not Full access, not a certification.
-- Not installed into the default profile by this package; P0 does not install.
+## Status
 
-## Quick start (offline)
+- DSH runtimes exercised: `0.2.1-rc.3`, `0.2.2-rc.5` (`latest`), and
+  `0.2.3-alpha.3` (alpha smoke only).
+- The plugin is off by default. No hook runs and no file is written.
+- Coverage is `pwsh` only. File tools, PTC/`run_code`, and outer transport are
+  not covered.
+- Known issues and workarounds: [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md).
+- Public release checklist: [`docs/PUBLIC-RELEASE.md`](docs/PUBLIC-RELEASE.md).
+
+## Install (pre-release)
+
+The package is a Host-only bundle (`dsh.bundle.patch`). Install it into an
+isolated profile. Do not install it into a default profile until you have
+reviewed the scope and evidence behavior.
 
 ```sh
-node tests/run-tests.mjs
-node verifier/verify.mjs --evidence examples/evidence-valid.json --policy policies/example-pwsh-policy.json
+dsh plugin --profile <isolated-profile> add /path/to/local-dsh-guard-assurance-0.1.1-poc.tgz
 ```
 
-## Scope
+Then add the plugin row in the isolated profile's `cordis.patch.yml`:
 
-Policy coverage is intentionally limited to `pwsh` command rules. File tools,
-PTC (`run_code`), and outer transport side effects are **not covered** and are
-reported as `unknown` by the policy evaluator.
+```yaml
+- id: dsh-guard-assurance
+  name: '@local/dsh-guard-assurance'
+  config:
+    policyFile: <absolute path>/policies/example-pwsh-policy.json
+    observe: true
+    evidenceDir: <local evidence dir>
+```
+
+- `policies/desktop-pwsh-policy.json` is a desktop-specific narrow allowlist
+  example. Do not copy it as a general default; it can block concurrent writes.
+- `observe` is off by default. Enabling it requires `evidenceDir`.
+- `enforce` is off by default. Enabling it requires `policyFile` and uses
+  `askMode: deny` unless you set `native` with a real approval UI.
+- See [`docs/OPERATOR-GUIDE.md`](docs/OPERATOR-GUIDE.md).
+
+## Verify evidence
+
+```sh
+node tools/observe-to-evidence.mjs --observed <observed.jsonl> --policy <policy.json> --out <evidence.json>
+node verifier/verify.mjs --evidence <evidence.json> --policy <policy.json> --expected-version 0.1.0-poc
+```
+
+Expected output: `VERIFY OK`. The verifier is offline and checks
+integrity/consistency, not OS truth or non-execution.
 
 ## Compatibility
 
-Validated in isolated profiles against:
+See [`COMPATIBILITY.md`](COMPATIBILITY.md). Pin a profile's DSH dependencies to
+the same runtime version. The `0.2.2-rc.5` headless `ask` anomaly is documented
+there and in `KNOWN-ISSUES.md`. The default `askMode` is `deny`.
 
-- DSH `0.2.1-rc.3` — live headless task, local tool call, stdout `123`.
-- DSH `0.2.2-rc.5` (npm `latest`) — live headless task, local tool call, stdout `123`.
-- DSH `0.2.3-alpha.3` (`alpha`) — allow/deny/ask-default-deny; native ask
-  behavior not claimed.
-- P1-C observe-only (`observe: true`, default off) — recorded `pwsh`
-  pre-execute calls and converted them to verifiable evidence on both runtimes;
-  the hook never denies/asks/rewrites.
-- P1-D `pwsh` enforcement (`enforce: true`, default off) — deny/ask/allow;
-  `askMode` defaults to `deny` (fail-closed). File/PTC/outer remain uncovered.
+## Reporting
 
-The P0 bundle is a no-op by default; these results verify loading/model/tool/
-permission plumbing plus optional observation/enforcement, not a sandbox or
-certification. Pin profile dependencies to the same DSH version. See
-`COMPATIBILITY.md`.
-
-## Docs
-
-- `docs/COVERAGE.md` — what is and is not covered.
-- `docs/PRIVACY.md` — command text sensitivity, retention, deletion.
-- `docs/THREAT-MODEL.md` — guarantees, non-guarantees, abuse cases.
-- `docs/OPERATOR-GUIDE.md` — enable, convert, verify, clean up.
+Once the repository is public, use GitHub issues (templates provided). Until
+then, report to the maintainer privately. Never include credentials, tokens,
+personal data, or unredacted evidence.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [`LICENSE`](LICENSE).

@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a change within the project scope
+title: "[feature] "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Scope reminder: this project is an assurance/evidence companion for
+        `pwsh`; it is not a general permission gateway, sandbox, or Auto review
+        replacement.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: This does not require file/PTC/outer coverage claims without evidence.
+          required: true
+        - label: This does not require Auto/Full access by default.
+          required: true

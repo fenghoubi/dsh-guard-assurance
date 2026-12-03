@@ -1,0 +1,72 @@
+name: Bug report
+description: Report a reproducible problem with dsh-guard-assurance
+title: "[bug] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include credentials, tokens, personal data, or full unredacted evidence.
+  - type: input
+    id: dsh_version
+    attributes:
+      label: DSH version
+      placeholder: "0.2.2-rc.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Profile
+      options:
+        - isolated test profile
+        - desktop
+        - web
+        - other
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Plugin mode
+      options:
+        - default (off)
+        - observe
+        - enforce (askMode deny)
+        - enforce (askMode native)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal, deterministic steps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / error
+      description: Redact sensitive command text.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence (redacted)
+      description: Optional; verifier output, event counts, hashes. No secrets.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I removed credentials, tokens, and personal data.
+          required: true
+        - label: I understand this is a pre-release PoC, not a security certification.
+          required: true

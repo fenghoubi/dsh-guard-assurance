@@ -1,5 +1,9 @@
 # POC-README · dsh-guard-assurance P0
 
+> Historical P0 notes (2026-12-01). Current behavior is in `README.md`,
+> `COMPATIBILITY.md`, and `docs/COVERAGE.md`. P1-C observe and P1-D enforce now
+> exist and are off by default; "no-op" below refers to the default path.
+
 > 状态：**内部 P0 PoC / 插件骨架**（2026-12-01）｜不安装、不改默认 profile、不启用 Auto、不联网、不发送。
 > 定位：**default-safe assurance/evidence companion**，不是产品、不是通用权限网关、不是认证。
 
@@ -40,7 +44,7 @@ lib/evidence.mjs             # 生成 canonical evidence
 verifier/verify.mjs          # 离线 CLI + 纯函数
 adapters/                    # approval-log / perm-gate / hook-audit（只读）
 adapters/samples/            # 合成样例（非真实日志）
-tests/run-tests.mjs          # verifier 负例 + 适配器 + T1–T20 离线子集
+tests/run-tests.mjs          # verifier 负例 + 适配器 + T1-T20 离线子集
 tests/t1-t20-offline.json
 examples/evidence-valid.json # 生成的合法证据样例
 ```
@@ -58,10 +62,10 @@ examples/evidence-valid.json # 生成的合法证据样例
 
 | 项 | 结果 |
 |---|---|
-| `node tests/run-tests.mjs` | **15/15 通过，0 失败** |
+| `node tests/run-tests.mjs` | **18/18 通过，0 失败** |
 | verifier 负例 | 篡改、缺件、时间倒序、版本不符、策略不符、回执文件不符均检出 |
 | 适配器 | approval-log 3 条 / perm-gate 2 条 / hook-audit 2 条（过滤 PreToolUse） |
-| T1–T20 离线子集 | **13 个离线用例通过**；T14–T20 共 7 个标记 `offline:false`（需隔离 profile/审批/指标/会话见证） |
+| T1-T20 离线子集 | **13 个离线用例通过**；T14-T20 共 7 个标记 `offline:false`（需隔离 profile/审批/指标/会话见证） |
 | verifier CLI | `examples/evidence-valid.json` → `VERIFY OK`，exit 0 |
 | 语法检查 | 所有 `.mjs` 与 `index.js` 通过 `node --check` |
 
@@ -86,7 +90,7 @@ node verifier/verify.mjs --evidence examples/evidence-valid.json --policy polici
 - adapter 字段映射基于合成样例；官方 approval/perm-gate/hook-audit 字段需在 P1 对安装版本确认。
 - verifier 验证的是证据内部一致性/绑定性，不验证 OS 实际执行结果或外部真实性。
 - 证据链可被整体替换并重建；需要外部锚/签名/回执才能提升可信度（P1+）。
-- T14–T20 未执行，不能据此声称 Auto/迁移/指标行为已验证。
+- T14-T20 未执行，不能据此声称 Auto/迁移/指标行为已验证。
 
 ## 8. 边界
 

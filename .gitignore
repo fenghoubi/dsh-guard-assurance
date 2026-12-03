@@ -4,3 +4,7 @@ node_modules/
 dist/
 .DS_Store
 Thumbs.db
+*.tgz
+observed.jsonl
+evidence-observed*.json
+_evidence/

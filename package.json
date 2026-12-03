@@ -2,6 +2,14 @@
   "name": "@local/dsh-guard-assurance",
   "version": "0.1.1-poc",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fenghoubi/dsh-guard-assurance.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fenghoubi/dsh-guard-assurance/issues"
+  },
+  "homepage": "https://github.com/fenghoubi/dsh-guard-assurance",
   "description": "P0 assurance/evidence companion skeleton for DeepSeek Harness (pwsh policy + offline verifier)",
   "type": "module",
   "license": "MIT",
@@ -21,9 +29,10 @@
     "examples",
     "README.md",
     "SECURITY.md",
-    "POC-README.md",
     "COMPATIBILITY.md",
     "CHANGELOG.md",
+    "KNOWN-ISSUES.md",
+    "CONTRIBUTING.md",
     "docs",
     "LICENSE"
   ],
