@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPolicy, evaluate } from '../lib/policy.mjs';
+import vm from 'node:vm';
+import { loadPolicy, evaluate, policyIdentity, validatePolicy } from '../lib/policy.mjs';
 import { buildEvidence } from '../lib/evidence.mjs';
 import { verifyEvidence } from '../verifier/verify.mjs';
 import * as approval from '../adapters/approval-log.mjs';
@@ -168,8 +169,7 @@ await okAsync('enforce deny/ask/allow semantics (pwsh only)', async () => {  con
   try {
     const policyFile = path.join(dir, 'policy.json');
     fs.writeFileSync(policyFile, JSON.stringify({
-      schema_version: 'g3-policy/v0', id: 'test-policy', version: '0.1.0',
-      coverage: { tools: ['pwsh'], not_covered: ['file', 'ptc', 'outer'] },
+      ...policy, id: 'test-policy',
       default_decision: 'deny',
       rules: [
         { id: 'allow-ls', match: { type: 'literal', value: 'Get-ChildItem' }, decision: 'allow', reason: 'allow read-only' },
@@ -220,7 +220,7 @@ await okAsync('volatile mode updates take effect on the existing hook', async ()
     fs.writeFileSync(policyFile, JSON.stringify({
       ...policy,
       default_decision: 'ask',
-      rules: [{ id: 'allow-test', match: { type: 'literal', value: 'Write-Output OK' }, decision: 'allow' }],
+      rules: [{ id: 'allow-test', match: { type: 'literal', value: 'Write-Output OK' }, decision: 'allow', reason: 'test fixture' }],
     }));
     let observe = false;
     let enforce = false;
@@ -253,9 +253,125 @@ await okAsync('volatile mode updates take effect on the existing hook', async ()
     const report = verifyEvidence(evidence, JSON.parse(fs.readFileSync(policyFile, 'utf8')));
     assert.equal(report.ok, true);
     assert.deepEqual(evidence.events.map(({ mode, decision, policy_decision }) => [mode, decision, policy_decision]), [
-      ['observe', 'unknown', 'unknown'], ['enforce', 'allow', 'allow'], ['enforce', 'deny', 'ask'],
+      ['observe', 'unknown', 'unknown'], ['enforce', 'allow', 'allow'], ['enforce', 'deny', 'ask'], ['enforce', 'deny', 'unknown'],
     ]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+ok('policy load validation reports an invalid rule expression', () => {
+  const invalid = structuredClone(policy);
+  invalid.rules[0].match = { type: 'regex', pattern: '(' };
+  assert.match(validatePolicy(invalid).join(' '), /rules\[0\]\.match has an invalid regular expression/);
+});
+
+ok('malformed evidence reports schema errors without throwing', () => {
+  const malformed = structuredClone(valid);
+  malformed.events[1] = null;
+  malformed.events[2].ts = '2026-02-30T00:00:00Z';
+  const report = verifyEvidence(malformed, policy);
+  assert.equal(report.ok, false);
+  assert.match(report.errors.join(' '), /events\[1\] must be object/);
+  assert.match(report.errors.join(' '), /events\[2\]\.ts must be a valid date-time/);
+});
+
+ok('receipt file accepts a formatted copy of the receipt', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-receipt-'));
+  try {
+    const file = path.join(dir, 'receipt.json');
+    fs.writeFileSync(file, JSON.stringify(valid.receipt, null, 2));
+    assert.equal(verifyEvidence(valid, policy, { receiptFile: file }).ok, true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+await okAsync('policy replacement at the same path retains actual runtime identities', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-provenance-'));
+  try {
+    const file = path.join(dir, 'policy.json');
+    const archive = path.join(dir, 'original.json');
+    fs.writeFileSync(file, JSON.stringify(policy));
+    fs.copyFileSync(file, archive);
+    let handler;
+    applyPlugin({ on(_, fn) { handler = fn; } }, { observe: true, enforce: true, policyFile: file, evidenceDir: dir });
+    const run = callId => handler({ name: 'pwsh', callId, arguments: { command: 'Get-ChildItem' } }, () => 'continued');
+    await run('one');
+    const replacement = { ...policy, version: '9.0.0' };
+    fs.writeFileSync(file, JSON.stringify(replacement));
+    await run('two');
+    const observed = path.join(dir, 'observed.jsonl');
+    const lines = fs.readFileSync(observed, 'utf8').trim().split(/\r?\n/);
+    const [first, second] = lines.map(JSON.parse);
+    assert.deepEqual(first.runtime_policy, policyIdentity(policy));
+    assert.deepEqual(second.runtime_policy, policyIdentity(replacement));
+    assert.throws(() => convertObserved({ observed, policy: file }), /runtime policy differs/);
+    fs.writeFileSync(observed, lines[0] + '\n');
+    const old = convertObserved({ observed, policy: archive });
+    assert.equal(old.receipt.status, 'ok');
+    assert.equal(verifyEvidence(old, policy).ok, true);
+    delete first.runtime_policy;
+    fs.writeFileSync(observed, JSON.stringify(first) + '\n');
+    const legacy = convertObserved({ observed, policy: archive });
+    assert.equal(legacy.receipt.status, 'conditional');
+    assert.match(verifyEvidence(legacy, policy).warnings.join(' '), /runtime policy is unverified/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+await okAsync('evidence write failure and recovery are visible without changing observation behavior', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-write-health-'));
+  const originalWarn = console.warn;
+  const originalInfo = console.info;
+  try {
+    let target = path.join(dir, 'occupied');
+    fs.writeFileSync(target, '');
+    const messages = [];
+    console.warn = message => messages.push(message);
+    console.info = message => messages.push(message);
+    let handler;
+    applyPlugin({ on(_, fn) { handler = fn; } }, { observe: true, evidenceDir: () => target });
+    const run = callId => handler({ callId, name: 'pwsh', arguments: { command: 'Get-ChildItem' } }, () => 'continued');
+    assert.equal(await run('failed'), 'continued');
+    assert.equal(await run('failed-again'), 'continued');
+    target = path.join(dir, 'working');
+    assert.equal(await run('recovered'), 'continued');
+    assert.equal(messages.length, 2);
+    assert.match(messages[0], /evidence write failed/);
+    assert.match(messages[1], /evidence writes resumed/);
+    assert.equal(fs.existsSync(path.join(target, 'observed.jsonl')), true);
+  } finally {
+    console.warn = originalWarn;
+    console.info = originalInfo;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+ok('browser entry registers all five advertised slots without configForms', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const code = fs.readFileSync(path.join(root, config.exports['./client']), 'utf8');
+  assert.equal(code, fs.readFileSync(path.join(root, 'client.js'), 'utf8'));
+  let plugin;
+  const h = (type, props, ...children) => ({ type, props, children });
+  const react = {
+    createElement: h, useId: () => 'test-id', useRef: current => ({ current }),
+    useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
+    useEffect() {},
+  };
+  vm.runInNewContext(code, {
+    window: { __ModuleLoader__: { load({ factory }) { plugin = factory(() => react); } } },
+    console: { info() {}, warn() { assert.fail('registration should not warn'); } },
+  });
+  const slots = new Map();
+  plugin.apply({
+    get() { throw new Error('unavailable service'); },
+    get configForms() { throw new Error('unavailable service'); },
+    slots: { inject(_name, run) { run(); }, register(slot, render) { slots.set(slot.name, render); } },
+  });
+  assert.deepEqual([...slots.keys()], [
+    'plugins.tab', 'settings.section', 'conversation.input.dock',
+    'plugins.row.config', 'plugins.bundle.config',
+  ]);
+  const dock = slots.get('conversation.input.dock')({});
+  const unavailable = dock.type(dock.props);
+  assert.equal(unavailable.props.role, 'status');
+  assert.match(unavailable.children[0].children[0], /unavailable/i);
 });
 
 const tcases = JSON.parse(fs.readFileSync(path.join(root, 'tests/t1-t20-offline.json'), 'utf8'));

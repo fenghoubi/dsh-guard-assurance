@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.17-poc
+
+- Record the runtime policy identity for enforcement and reject mismatched policy exports.
+- Surface evidence logging failures and recovery without changing tool decisions.
+- Validate the bundled policy and evidence schemas and compare receipt JSON semantically.
+- Restore the Plugins tab, Settings section, and conversation dock.
+
 ## 0.1.16-poc - 2026-12-05
 
 - Package the observation converter alongside its tests and documentation.

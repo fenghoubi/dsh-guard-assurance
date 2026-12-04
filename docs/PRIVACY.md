@@ -6,6 +6,7 @@ With `observe: true`, the bundle writes one JSON object per `pwsh`
 pre-execute call to `evidenceDir/observed.jsonl`:
 
 - call id, timestamp, source, tool name;
+- runtime policy id, version and content hash for enforce calls when the policy loads;
 - command text after pattern-based credential redaction;
 - no stdout/stderr, no environment dump, no credentials by design.
 

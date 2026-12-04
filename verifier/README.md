@@ -11,9 +11,12 @@ node verifier/verify.mjs \
 ```
 
 Exit codes: `0` verified, `1` verification failure, `2` usage/IO error.
-Optional `--receipt <file>` compares the raw receipt file SHA-256 with
-`evidence.receipt.sha256`. `--json` prints the full report.
+Optional `--receipt <file>` compares JSON values with the embedded receipt. Pass
+either the complete receipt object or the same object without `sha256`.
+Whitespace and key order do not affect the comparison. `--json` prints the full
+report.
 
-Checks: schema marker, engine version, policy hash/provenance, pwsh-only
-coverage and not-covered fields, event sequence/ids, timestamp order, prev-hash
-chain, event hashes, chain count/head, and receipt hash/status.
+The verifier checks both schemas, the supplied policy identity, event sequence
+and hashes, timestamps, and the receipt. An enforce event without a recorded
+runtime policy produces a warning. A verified chain and its export policy do
+not independently establish which policy an older runtime used.

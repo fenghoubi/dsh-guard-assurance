@@ -59,6 +59,16 @@
     }
   },
   "$defs": {
+    "policy_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "sha256"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
     "event": {
       "type": "object",
       "additionalProperties": false,
@@ -90,16 +100,8 @@
         "enforced": { "type": "boolean" },
         "policy_decision": { "enum": ["allow", "deny", "ask", "unknown"] },
         "actual_outcome": { "enum": ["executed", "blocked", "unknown", "not-run"] },
-        "policy": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["id", "version", "sha256"],
-          "properties": {
-            "id": { "type": "string", "minLength": 1 },
-            "version": { "type": "string", "minLength": 1 },
-            "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
-          }
-        },
+        "runtime_policy": { "$ref": "#/$defs/policy_identity" },
+        "policy": { "$ref": "#/$defs/policy_identity" },
         "prev_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
         "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
       }

@@ -61,7 +61,15 @@ node verifier/verify.mjs `
   --expected-version 0.1.0-poc
 ```
 
-Expected: `VERIFY OK`.
+Expected: `VERIFY OK`. Enforced events with a recorded policy identity must
+match the policy supplied to the converter. If the policy changed, keep the old
+policy file and export each policy's log segment separately. For older records
+and failures that have no runtime policy identity, the converter marks the receipt
+`conditional` and the verifier reports a warning.
+
+Replacing a policy file at the same path takes effect on the next tracked call.
+The host log reports evidence write failures and recovery without including
+command text or local paths.
 
 ## 4. Disable and clean up
 
