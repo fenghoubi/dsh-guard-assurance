@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-guard-assurance",
-  "version": "0.1.1-poc",
+  "version": "0.1.16-poc",
   "private": true,
   "repository": {
     "type": "git",
@@ -14,7 +14,10 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./client": "./client-ui.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
@@ -26,6 +29,7 @@
     "verifier",
     "adapters",
     "tests",
+    "tools/observe-to-evidence.mjs",
     "examples",
     "README.md",
     "SECURITY.md",
@@ -35,7 +39,11 @@
     "CONTRIBUTING.md",
     "docs",
     "LICENSE",
-    "BACKLOG.md"
+    "BACKLOG.md",
+    "client.js",
+    "client-ui.js",
+    "icon.svg",
+    "locale/*.json"
   ],
   "engines": {
     "node": ">=20"
@@ -43,6 +51,17 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
     }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0"
   }
 }

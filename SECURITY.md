@@ -30,5 +30,5 @@ vulnerability reporting or GitHub Security Advisories once enabled. Until then,
 report privately to the maintainer. Do not include credentials, tokens, personal
 data, or unredacted command text in any report.
 
-Review `KNOWN-ISSUES.md` and `docs/PUBLIC-RELEASE.md` before deploying to a
+Review `KNOWN-ISSUES.md` and `docs/OPERATOR-GUIDE.md` before deploying to a
 default profile.

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Guard assurance",
+    "description": "Control the pwsh guard from the Plugins page: off, observe, or enforce. The plugin stays installed and can be re-enabled at any time.",
+    "detail": "docs/DETAIL.md"
+  }
+}

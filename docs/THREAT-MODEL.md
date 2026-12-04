@@ -27,7 +27,7 @@
 
 ## Non-guarantees
 
-- No runtime enforcement, sandbox, approval UI, or gateway.
+- Runtime enforcement is limited to the `pwsh` pre-execute hook. Sandboxing, approval UI, and gateway behavior are outside the scope.
 - No coverage of file tools, PTC, or outer transport.
 - No protection against a same-user adversary rebuilding the whole evidence
   file and chain.

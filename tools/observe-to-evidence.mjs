@@ -10,7 +10,9 @@ export function convert({ observed, policy, receiptId = 'rcpt-observed' }) {
   const drafts = lines.map((line) => {
     const rec = JSON.parse(line);
     const enforce = rec.mode === 'enforce';
-    const result = enforce ? null : evaluate(policyObj, { tool: rec.tool, command: rec.command });
+    const result = enforce || rec.redacted === true
+      ? undefined
+      : evaluate(policyObj, { tool: rec.tool, command: rec.command });
     const policyDecision = rec.policy_decision ?? result?.decision ?? 'unknown';
     return {
       event_id: String(rec.event_id ?? rec.source_ref ?? ''),
@@ -22,7 +24,9 @@ export function convert({ observed, policy, receiptId = 'rcpt-observed' }) {
       decision: enforce ? String(rec.decision ?? 'unknown') : 'unknown',
       reason: enforce
         ? `enforced pre-execute (${String(rec.decision ?? 'unknown')}; policy=${policyDecision}; no execution if deny)`
-        : `observed pre-execute; offline policy=${result.decision}: ${result.reason} (not the runtime decision)`,
+        : result
+          ? `observed pre-execute; offline policy=${result.decision}: ${result.reason} (not the runtime decision)`
+          : 'observed pre-execute; offline policy evaluation skipped because command text was redacted',
       mode: enforce ? 'enforce' : 'observe',
       enforced: enforce,
       policy_decision: policyDecision,

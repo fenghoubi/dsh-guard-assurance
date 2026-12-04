@@ -1,7 +1,101 @@
 # Changelog
 
+## 0.1.16-poc - 2026-12-05
+
+- Package the observation converter alongside its tests and documentation.
+- Apply saved mode and path changes to subsequent `pwsh` calls through the running hook.
+- Skip offline policy evaluation when observation command text was redacted.
+- Add a dependency lockfile and refresh the source checksum manifest.
+
+## 0.1.15-poc - 2026-12-04
+
+- Export the corrected client entry and prefer the plugin manager's configuration form.
+- Handle contexts without `configForms` and show configuration in the bundle detail view.
+
+## 0.1.14-poc and 0.1.13-poc - 2026-12-04
+
+- Intermediate local builds during the configuration UI work.
+
+## 0.1.12-poc - 2026-12-04
+
+- Removed the `dsh.client.inject` package edges. `client-modules` composes the
+  browser graph from those edges; naming packages that are not active client
+  rows can make the graph unorderable and drop the client bundle. `dsh-genui`
+  declares `inject: []` and works.
+- The client's own Cordis `inject` remains `['slots']`; `configForms` is read
+  opportunistically where available.
+
+## 0.1.11-poc - 2026-12-04
+
+- Added an original plugin icon and `docs/DETAIL.md` metadata so the plugin row
+  and detail page no longer use the generic artwork.
+- The composer dock now shows an explicit “configuration unavailable” status
+  instead of disappearing when the config form is unavailable (visible-failure
+  pattern from `dsh-genui`).
+- `./client` now points to the isolated `client-ui.js` entry so concurrent
+  edits to the legacy `client.js` cannot silently remove the UI registrations.
+
+## 0.1.10-poc - 2026-12-04
+
+- Isolated the UI entry as `client-ui.js` and pointed `./client` at it after
+  concurrent edits repeatedly overwrote `client.js`.
+
+## 0.1.9-poc - 2026-12-04
+
+- Added `conversation.input.dock` as a zero-navigation control (Off / Observe /
+  Enforce), following the visible pattern used by `dsh-genui`.
+- Made `configForms` optional for the client activation; the client `inject` is
+  now only `slots`, so a missing settings form no longer parks the whole client
+  bundle before `apply()` runs.
+- Added an activation log line and `dsh.client.immediately: true`.
+- Registration smoke test now reports five entries: plugins.tab,
+  settings.section, conversation.input.dock, plugins.row.config,
+  plugins.bundle.config.
+
+## 0.1.8-poc - 2026-12-04
+
+- Restored the visible client entry points after a concurrent overwrite removed
+  them: `plugins.tab` and `settings.section` are registered again alongside the
+  row/bundle configuration entries.
+- A static registration smoke test confirms all four entries are emitted by
+  `apply()`.
+- The Settings section uses the current `Form` implementation and resolves the
+  config scope through `configForms`; it is independent of the Plugins detail
+  navigation.
+
+## 0.1.7-poc - 2026-12-04
+
+- Added a **Settings → 命令守卫** section, following the same
+  `settings.section` + shared configuration pattern used by `dsh-apikeys` and
+  other DSH client plugins. This is visible without opening the Plugins bundle
+  page or the composer.
+- Kept the Plugins row/bundle configuration entries and the composer dock as
+  additional entry points.
+
+## 0.1.6-poc - 2026-12-04
+
+- Added a **命令守卫** tab directly in the Plugins page, plus a compact
+  composer-dock control. Both use the shared `configForms` service and switch
+  Off / Observe / Enforce without removing the bundle.
+- The Plugins-page row/config panel remains available on the bundle and row
+  detail pages.
+- Off stops hook registration only; the plugin stays installed and can be
+  re-enabled from any of these controls.
+
+## 0.1.2-poc - 2026-12-04
+
+- Fixed the Plugins-page configuration UI to use the official
+  `plugins.row.config` slot contract and `form.state` / `form.mutate` instead of
+  an undefined `ctx.configForms` reference.
+- The UI now offers Off, Observe, and Enforce modes. **Off only stops hook
+  registration; it does not remove the plugin from the installed list**, so the
+  plugin can be re-enabled from the same page.
+- Added the `@deepseek-ai/dsh-client-locale` activation dependency and updated
+  the zh/en metadata.
+
 ## 0.1.1-poc - 2026-12-03
 
+- Added a Host `Config` schema and client bundle (`client.js`, `locale/`).
 - Added `policies/desktop-pwsh-policy.json` (desktop operational allowlist:
   read-only `Get-*`/pipeline surface, git read-only queries, `pnpm test`,
   `node --version`, and three fixed evidence scripts; explicit deny rules for

@@ -35,7 +35,7 @@ default profile.
 - Only `pwsh`; `deny` blocks; `ask` is **denied by default** (`askMode: deny`).
 - `askMode: native` returns DSH native ask; only use it when a real approval
   answerer/UI exists. In 0.2.2 headless, native ask was observed to execute.
-- No rewrite/UI/gateway; file/PTC/outer remain uncovered.
+- The configuration UI manages modes. File tools, PTC, and outer transport remain uncovered.
 
 ## 2. Run a harmless task
 
@@ -65,12 +65,12 @@ Expected: `VERIFY OK`.
 
 ## 4. Disable and clean up
 
-- Set `observe: false` or remove the plugin row; restart the profile.
+- Select **Off** to disable observing and enforcing, or remove the plugin row.
 - Delete `observed.jsonl` / `evidence-observed.json` if no longer needed.
 - Uninstall from the isolated profile if finished.
 
 ## 5. Boundaries
 
-- Not enforcement; no file/PTC/outer coverage; no UI/gateway/Auto/Full access.
+- Enforcement applies to `pwsh`. File tools, PTC, outer transport, approval gateways, Auto review, and Full access are outside the coverage.
 - Command text may be sensitive; keep evidence local and restricted.
 - This does not change G-3/C9/scope and is not a certification.

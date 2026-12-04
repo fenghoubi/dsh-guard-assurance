@@ -21,7 +21,7 @@ Tested DSH runtimes:
 | Runtime | Result |
 |---|---|
 | `0.2.1-rc.3` | live task, stdout `123` |
-| `0.2.2-rc.5` (latest) | live task, stdout `123`; desktop observe and enforce opt-in tested |
+| `0.2.2-rc.5` | live task, stdout `123`; desktop observe and enforce opt-in tested |
 | `0.2.3-alpha.3` (alpha) | smoke only: allow/deny/ask-default-deny |
 
 `0.2.3-alpha.3` is not a supported stable version. The `0.2.2-rc.5` headless ask anomaly is documented in [COMPATIBILITY.md](COMPATIBILITY.md) and [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
@@ -33,13 +33,15 @@ There is no npm package. Clone the repository and build a local tarball:
 ```sh
 git clone https://github.com/fenghoubi/dsh-guard-assurance.git
 cd dsh-guard-assurance
-npm pack
+npm ci --ignore-scripts
+node tests/run-tests.mjs
+npm pack --ignore-scripts
 ```
 
 Install into an isolated profile:
 
 ```sh
-dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.1-poc.tgz
+dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.16-poc.tgz
 ```
 
 Add the plugin row in that profile's `cordis.patch.yml`:
@@ -57,6 +59,10 @@ Add the plugin row in that profile's `cordis.patch.yml`:
 
 Do not install into a default profile until you have reviewed the scope and evidence behavior.
 
+## Manage from Plugins
+
+After installing or replacing the bundle, restart DSH. Open **Plugins**, select **Guard assurance**, and open the row configuration. The row offers **Off**, **Observe**, and **Enforce**. Observe records calls. Enforce also applies the policy and sets `askMode` to `deny`. Set the policy file and evidence directory before enabling a mode. Saved mode changes are read on the next `pwsh` call. Restart the profile after editing the contents of an already selected policy file.
+
 ## Verify evidence
 
 ```sh
@@ -64,7 +70,7 @@ node tools/observe-to-evidence.mjs --observed <observed.jsonl> --policy <policy.
 node verifier/verify.mjs --evidence <evidence.json> --policy <policy.json> --expected-version 0.1.0-poc
 ```
 
-Expected output: `VERIFY OK`. The verifier is offline.
+Expected output: `VERIFY OK`. The verifier is offline. The expected version identifies the evidence engine, which has its own version separate from the plugin package.
 
 ## Tests
 
@@ -72,7 +78,7 @@ Expected output: `VERIFY OK`. The verifier is offline.
 node tests/run-tests.mjs
 ```
 
-Current suite: 18 tests, all passing. The tests cover verifier negatives, adapters, observe conversion, enforce semantics, and the T1–T20 offline subset.
+The suite covers verifier negatives, adapters, observation conversion, enforcement and live mode changes, credential redaction, and the T1–T20 offline subset.
 
 ## Documentation
 

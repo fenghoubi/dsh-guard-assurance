@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "命令守卫",
+    "description": "在插件页手动控制 pwsh 守卫：关闭、观察或强制；插件保留在安装列表，可随时重新启用。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -5,13 +5,14 @@ cover. It is deliberately narrower than a permission gateway.
 
 | Surface | Default | Observe (`observe: true`) | Enforce (`enforce: true`) |
 |---|---|---|---|
-| `pwsh` pre-execute | no hook | records command | evaluates policy; can deny/ask |
+| `pwsh` pre-execute | pass through | records command | evaluates policy; can deny/ask |
 | `pwsh` policy decision | offline only | offline `policy_decision` | applied at runtime |
 | `ask` behavior | n/a | n/a | **default deny (fail-closed)**; `askMode: native` returns DSH native ask |
 | File tools | not covered | not covered | not covered |
 | PTC / `run_code` | not covered | not covered | not covered |
 | Outer transport | not covered | not covered | not covered |
-| UI / gateway | not implemented | not implemented | not implemented |
+| Plugin configuration UI | Off | Observe | Enforce |
+| Approval UI / gateway | not implemented | not implemented | not implemented |
 | Auto review | not used | not used | not used |
 | Full access | not used | not used | not used |
 | Evidence export | offline CLI | `observed.jsonl` → `evidence-observed.json` | same (mode=enforce records) |

@@ -111,9 +111,9 @@ await okAsync('observe-only hook records pwsh and never blocks next()', async ()
 });
 
 await okAsync('observe false remains no-op; missing evidenceDir throws', async () => {
-  let registered = false;
-  applyPlugin({ on() { registered = true; return () => {}; } }, { observe: false });
-  assert.equal(registered, false);
+  let handler;
+  applyPlugin({ on(_, fn) { handler = fn; } }, { observe: false });
+  assert.equal(await handler({ name: 'pwsh' }, () => 'continued'), 'continued');
   assert.throws(() => applyPlugin({ on() {} }, { observe: true }), /evidenceDir is required/);
 });
 
@@ -207,10 +207,55 @@ await okAsync('enforce deny/ask/allow semantics (pwsh only)', async () => {  con
 });
 
 await okAsync('enforce requires policyFile; default remains off', async () => {
-  let registered = false;
-  applyPlugin({ on() { registered = true; return () => {}; } }, {});
-  assert.equal(registered, false);
+  let handler;
+  applyPlugin({ on(_, fn) { handler = fn; } }, {});
+  assert.equal(await handler({ name: 'pwsh' }, () => 'continued'), 'continued');
   assert.throws(() => applyPlugin({ on() {} }, { enforce: true }), /policyFile is required/);
+});
+
+await okAsync('volatile mode updates take effect on the existing hook', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-guard-mode-'));
+  try {
+    const policyFile = path.join(dir, 'policy.json');
+    fs.writeFileSync(policyFile, JSON.stringify({
+      ...policy,
+      default_decision: 'ask',
+      rules: [{ id: 'allow-test', match: { type: 'literal', value: 'Write-Output OK' }, decision: 'allow' }],
+    }));
+    let observe = false;
+    let enforce = false;
+    let activePolicy = policyFile;
+    let handler;
+    applyPlugin({ on(_, fn) { handler = fn; } }, {
+      observe: () => observe, enforce: { get: () => enforce },
+      policyFile: () => activePolicy, evidenceDir: dir,
+    });
+    const invoke = (callId, command) =>
+      handler({ callId, name: 'pwsh', arguments: { command } }, () => ({ kind: 'allow' }));
+    const observed = path.join(dir, 'observed.jsonl');
+    assert.equal((await invoke('off', 'Write-Output OFF')).kind, 'allow');
+    assert.equal(fs.existsSync(observed), false);
+
+    observe = true;
+    assert.equal((await invoke('observe', 'Write-Output OK --password fixture-secret')).kind, 'allow');
+    enforce = true;
+    assert.equal((await invoke('allow', 'Write-Output OK')).kind, 'allow');
+    assert.match((await invoke('ask', 'Write-Output ASK')).reason, /native approval disabled/);
+    activePolicy = path.join(dir, 'missing.json');
+    assert.equal((await invoke('invalid', 'Write-Output OK')).kind, 'deny');
+    observe = false;
+    enforce = false;
+    assert.equal((await invoke('off-again', 'Write-Output OFF')).kind, 'allow');
+
+    const contents = fs.readFileSync(observed, 'utf8');
+    assert.doesNotMatch(contents, /fixture-secret/);
+    const evidence = convertObserved({ observed, policy: policyFile });
+    const report = verifyEvidence(evidence, JSON.parse(fs.readFileSync(policyFile, 'utf8')));
+    assert.equal(report.ok, true);
+    assert.deepEqual(evidence.events.map(({ mode, decision, policy_decision }) => [mode, decision, policy_decision]), [
+      ['observe', 'unknown', 'unknown'], ['enforce', 'allow', 'allow'], ['enforce', 'deny', 'ask'],
+    ]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 const tcases = JSON.parse(fs.readFileSync(path.join(root, 'tests/t1-t20-offline.json'), 'utf8'));

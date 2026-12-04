@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Guard assurance">
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="#2f6fec" opacity="0.12"/>
+  <path d="M64 24 96 38v24c0 22-13 36-32 44-19-8-32-22-32-44V38l32-14Z" fill="#2f6fec"/>
+  <path d="M64 40 82 48v16c0 13-7 22-18 27-11-5-18-14-18-27V48l18-8Z" fill="#fff" opacity="0.92"/>
+  <path d="m54 66 8 8 14-16" fill="none" stroke="#2f6fec" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

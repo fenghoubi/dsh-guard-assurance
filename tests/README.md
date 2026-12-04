@@ -10,6 +10,7 @@ node tests/make-example.mjs
 - verifier negative cases: tampered event, missing event, reverse timestamps,
   engine-version mismatch, policy mismatch, receipt-file mismatch;
 - approval-log, perm-gate, and hook-audit adapter samples;
+- live configuration changes, mode semantics, observation redaction and conversion;
 - the offline subset of T1-T20 from `t1-t20-offline.json`.
 
 T14-T20 require an isolated profile, approval runtime, provider metrics, or
