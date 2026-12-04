@@ -1,10 +1,11 @@
 // P0/P1-C/P1-D Host plugin skeleton.
 // P0: no runtime behavior. P1-C: observe-only recording. P1-D: optional
 // `pwsh` deny/ask enforcement. Both are off by default.
+import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import z from '@deepseek-ai/schemastery';
-import { loadPolicy, evaluate } from './lib/policy.mjs';
+import { loadPolicy, evaluate, policyIdentity } from './lib/policy.mjs';
 import { REDACTION_VERSION, redactRecord } from './lib/redact.mjs';
 
 export const name = 'dsh-guard-assurance';
@@ -71,73 +72,79 @@ export function apply(ctx, rawConfig = {}) {
     if (!initial.observe && !initial.enforce) return;
     throw new Error('dsh-guard-assurance: ctx.on is required when observe/enforce is enabled');
   }
-  let policyFile = initial.enforce ? initial.policyFile : undefined;
-  let policy = policyFile ? readPolicy(policyFile) : undefined;
   let lastEnforce = initial.enforce === true;
+  let evidenceError;
+  let pendingWrite = Promise.resolve();
 
-  // The host updates volatile references in place without reapplying the plugin.
+  async function writeEvidence(exec, config, meta) {
+    if (config?.observe !== true || typeof config.evidenceDir !== 'string' || !config.evidenceDir.trim()) return;
+    try {
+      await record(exec, config.evidenceDir, meta);
+      if (evidenceError) console.info('[dsh-guard-assurance] evidence writes resumed');
+      evidenceError = undefined;
+    } catch (error) {
+      // Preserve the tool decision and avoid logging paths, command text or credentials.
+      const code = error?.code ?? 'unknown';
+      if (evidenceError !== code) console.warn('[dsh-guard-assurance] evidence write failed (' + code + ')');
+      evidenceError = code;
+    }
+  }
+
   // Register once so the first call after an Off → Observe or Enforce change sees it.
   ctx.on('tools/pre-execute', async (exec, next) => {
     if (exec?.name !== 'pwsh') return next();
 
     let config;
+    let policy;
+    let result;
+    let response;
     try {
       config = plainConfig(rawConfig);
       validateConfig(config);
     } catch {
-      if (config?.enforce === true || lastEnforce) return { kind: 'deny', reason: 'invalid guard configuration (fail-closed)' };
-      return next();
+      if (config?.enforce !== true && !lastEnforce) return next();
+      response = { kind: 'deny', reason: 'invalid guard configuration (fail-closed)' };
     }
 
-    const observe = config.observe === true;
-    const enforce = config.enforce === true;
-    lastEnforce = enforce;
-    const askMode = config.askMode ?? 'deny';
-    let decision;
-    if (enforce) {
-      try {
-        if (policyFile !== config.policyFile) {
+    if (!response) {
+      lastEnforce = config.enforce === true;
+      if (lastEnforce) {
+        try {
+          // A replacement at the same path must apply on the next call.
           policy = readPolicy(config.policyFile);
-          policyFile = config.policyFile;
+          result = evaluate(policy, { tool: 'pwsh', command: commandOf(exec) });
+          switch (result.decision) {
+            case 'allow':
+              break;
+            case 'deny':
+              response = { kind: 'deny', reason: result.reason ?? 'policy deny' };
+              break;
+            case 'ask':
+              response = config.askMode === 'native'
+                ? { kind: 'ask', reason: result.reason ?? 'policy ask' }
+                : { kind: 'deny', reason: 'policy ask; native approval disabled (fail-closed)' };
+              break;
+            default:
+              response = { kind: 'deny', reason: 'unknown policy decision (fail-closed)' };
+          }
+        } catch {
+          response = { kind: 'deny', reason: 'policy evaluation failed (fail-closed)' };
         }
-        decision = evaluate(policy, { tool: 'pwsh', command: commandOf(exec) });
-      } catch {
-        return { kind: 'deny', reason: 'policy evaluation failed (fail-closed)' };
-      }
-    } else {
-      policyFile = undefined;
-      policy = undefined;
-    }
-    let response;
-    if (enforce) {
-      switch (decision.decision) {
-        case 'allow':
-          break;
-        case 'deny':
-          response = { kind: 'deny', reason: decision.reason ?? 'policy deny' };
-          break;
-        case 'ask':
-          response = askMode === 'native'
-            ? { kind: 'ask', reason: decision.reason ?? 'policy ask' }
-            : { kind: 'deny', reason: 'policy ask; native approval disabled (fail-closed)' };
-          break;
-        default:
-          response = { kind: 'deny', reason: 'unknown policy decision (fail-closed)' };
       }
     }
-    if (observe) {
-      try {
-        await record(exec, config.evidenceDir, {
-          mode: enforce ? 'enforce' : 'observe',
-          enforced: enforce,
-          policy_decision: decision?.decision,
-          actual_outcome: response?.kind === 'deny' ? 'blocked' : 'unknown',
-          decision: enforce ? response?.kind ?? 'allow' : 'unknown',
-        });
-      } catch {
-        // Observation must never change tool behavior.
-      }
-    }
+
+    const enforced = config?.enforce === true || !!response;
+    if (config?.observe !== true) return response ?? next();
+    const write = pendingWrite.then(() => writeEvidence(exec, config, {
+      mode: enforced ? 'enforce' : 'observe',
+      enforced,
+      policy_decision: result?.decision,
+      runtime_policy: policy && policyIdentity(policy),
+      actual_outcome: response?.kind === 'deny' ? 'blocked' : 'unknown',
+      decision: enforced ? response?.kind ?? 'allow' : 'unknown',
+    }));
+    pendingWrite = write;
+    await write;
     return response ?? next();
   });
 }
@@ -153,19 +160,21 @@ function commandOf(exec) {
 }
 
 async function record(exec, dir, meta = {}) {
+  const sourceRef = String(exec.callId ?? '');
+  const eventId = /^[A-Za-z0-9._:-]+$/.test(sourceRef) ? sourceRef : randomUUID();
   const draft = {
-    event_id: String(exec.callId ?? ''),
+    event_id: eventId,
     ts: new Date().toISOString(),
     source: 'dsh-guard-assurance',
-    source_ref: String(exec.callId ?? ''),
+    source_ref: sourceRef || eventId,
     tool: 'pwsh',
-    command: commandOf(exec),
+    command: commandOf(exec) || '[unavailable]',
     decision: meta.decision ?? 'unknown',
     reason: meta.mode === 'enforce'
       ? `enforced pre-execute (${meta.decision ?? 'unknown'}; no execution if deny)`
       : 'observed pre-execute (no enforcement)',
   };
-  for (const key of ['mode', 'enforced', 'policy_decision', 'actual_outcome']) {
+  for (const key of ['mode', 'enforced', 'policy_decision', 'actual_outcome', 'runtime_policy']) {
     if (meta[key] !== undefined) draft[key] = meta[key];
   }
   // Redact credential material before the record reaches disk: proxy URLs with

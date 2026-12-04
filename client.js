@@ -77,6 +77,7 @@ window.__ModuleLoader__.load({
     };
 
     const CSS = `
+.gua-dock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
 .gua-form { display: flex; flex-direction: column; gap: 12px; padding: 12px 0; }
 .gua-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
 .gua-title { font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); }
@@ -109,21 +110,27 @@ window.__ModuleLoader__.load({
      */
     function resolveScope(ctx) {
       if (!ctx) return null;
+      let forms;
       try {
-        // Accessing configForms on a context that did not inject it throws in
-        // the client proxy. Treat that as "no scope" instead of crashing the
-        // whole slot; the owner form prop remains the primary source.
-        if (!ctx.configForms) return null;
-        for (const candidate of [ENTRY, 'include:' + ENTRY, PKG]) {
-          try {
-            const scope = ctx.configForms.get(candidate);
-            if (scope) return scope;
-          } catch {
-            // Try the next candidate.
-          }
-        }
+        forms = ctx.get?.('configForms');
       } catch {
-        return null;
+        // Some client contexts only expose the service as a property.
+      }
+      if (!forms) {
+        try {
+          forms = ctx.configForms;
+        } catch {
+          return null;
+        }
+      }
+      if (!forms) return null;
+      for (const candidate of [ENTRY, 'include:' + ENTRY, PKG]) {
+        try {
+          const scope = forms.get(candidate);
+          if (scope) return scope;
+        } catch {
+          // Try the next candidate.
+        }
       }
       return null;
     }
@@ -143,6 +150,9 @@ window.__ModuleLoader__.load({
 
     function Form({ view, form: owner, ctx }) {
       const t = dict();
+      const id = React.useId();
+      const dock = view === 'dock';
+      const rootClass = dock ? 'gua-dock' : 'gua-form';
       const scopeRef = React.useRef(owner ? null : resolveScope(ctx));
       const [fallback, setFallback] = React.useState(() => snapshotOf(scopeRef.current));
       const [policyFile, setPolicyFile] = React.useState('');
@@ -170,37 +180,29 @@ window.__ModuleLoader__.load({
         return h('span', { className: 'gua-muted' }, `${mode} · ${t.pwshOnly}`);
       }
       if (snapshot.status === 'loading') {
-        return h('div', { className: 'gua-form' }, h('span', { className: 'gua-muted' }, t.loading));
+        return h('div', { className: rootClass, role: 'status' }, h('span', { className: 'gua-muted' }, t.loading));
       }
       if (snapshot.status === 'unavailable' || (!owner && !scopeRef.current)) {
-        return h('div', { className: 'gua-form' }, h('span', { className: 'gua-muted' }, t.unavailable));
+        return h('div', { className: rootClass, role: 'status' }, h('span', { className: 'gua-muted' }, t.unavailable));
       }
 
-      const writable = (!owner || snapshot.writable !== false) && snapshot.status === 'ready';
+      const target = owner ?? scopeRef.current;
+      const writable = typeof target?.mutate === 'function' && snapshot.writable !== false && snapshot.status === 'ready';
       const disabled = !writable || busy;
 
       async function write(ops) {
-        // The page supplies { state, mutate }; `mutate(ops, revision)` pins the
-        // fence to the snapshot the form was built from. The bare ConfigForm
-        // scope exposes mutate/set with the same op shape.
-        if (owner && typeof owner.mutate === 'function') return owner.mutate(ops, snapshot.revision);
-        const scope = scopeRef.current;
-        if (scope && typeof scope.mutate === 'function') return scope.mutate(ops, snapshot.revision);
-        if (scope && typeof scope.set === 'function') {
-          let accepted = true;
-          for (const op of ops) accepted = (await scope.set(op.path[0], op.value)) && accepted;
-          return accepted;
-        }
-        throw new Error(t.unavailable);
+        return target.mutate(ops, snapshot.revision);
       }
 
       async function choose(next) {
         setMessage('');
-        if (next !== 'off' && !evidenceDir.trim()) {
+        const activePolicy = (dock ? value.policyFile ?? '' : policyFile).trim();
+        const activeEvidence = (dock ? value.evidenceDir ?? '' : evidenceDir).trim();
+        if (next !== 'off' && !activeEvidence) {
           setMessage(t.evidence + ': ' + t.evidencePlaceholder);
           return;
         }
-        if (next === 'enforce' && !policyFile.trim()) {
+        if (next === 'enforce' && !activePolicy) {
           setMessage(t.policy + ': ' + t.policyPlaceholder);
           return;
         }
@@ -214,14 +216,14 @@ window.__ModuleLoader__.load({
             ops.push({ op: 'set', path: ['observe'], value: false }, { op: 'set', path: ['enforce'], value: false });
           } else if (next === 'observe') {
             ops.push(
-              { op: 'set', path: ['evidenceDir'], value: evidenceDir.trim() },
+              { op: 'set', path: ['evidenceDir'], value: activeEvidence },
               { op: 'set', path: ['enforce'], value: false },
               { op: 'set', path: ['observe'], value: true },
             );
           } else {
             ops.push(
-              { op: 'set', path: ['policyFile'], value: policyFile.trim() },
-              { op: 'set', path: ['evidenceDir'], value: evidenceDir.trim() },
+              { op: 'set', path: ['policyFile'], value: activePolicy },
+              { op: 'set', path: ['evidenceDir'], value: activeEvidence },
               { op: 'set', path: ['askMode'], value: 'deny' },
               { op: 'set', path: ['observe'], value: true },
               { op: 'set', path: ['enforce'], value: true },
@@ -252,21 +254,30 @@ window.__ModuleLoader__.load({
         }
       }
 
-      return h('div', { className: 'gua-form' },
+      const modeButtons = h('div', { className: 'gua-actions' },
+        ...['off', 'observe', 'enforce'].map(option => h('button', {
+          key: option, type: 'button', className: 'gua-btn', 'data-active': mode === option,
+          'aria-pressed': mode === option, disabled, onClick: () => choose(option),
+        }, t[option])),
+      );
+      const status = message
+        ? h('span', { className: message === t.saved ? 'gua-status' : 'gua-status gua-error', role: 'status' }, message)
+        : null;
+      if (dock) {
+        return h('div', { className: rootClass, 'data-mode': mode, role: 'group', 'aria-label': t.title },
+          h('span', { className: 'gua-title' }, t.title), modeButtons, status);
+      }
+      return h('div', { className: rootClass, 'data-mode': mode },
         h('div', { className: 'gua-head' },
           h('span', { className: 'gua-title' }, t.title),
-          h('span', { className: 'gua-muted' }, snapshot.writable === false ? t.readOnly : ''),
+          h('span', { className: 'gua-muted' }, !writable ? t.readOnly : ''),
         ),
         h('span', { className: 'gua-muted' }, t.description),
-        h('div', { className: 'gua-actions' },
-          h('button', { type: 'button', className: 'gua-btn', 'data-active': mode === 'off', disabled, onClick: () => choose('off') }, t.off),
-          h('button', { type: 'button', className: 'gua-btn', 'data-active': mode === 'observe', disabled, onClick: () => choose('observe') }, t.observe),
-          h('button', { type: 'button', className: 'gua-btn', 'data-active': mode === 'enforce', disabled, onClick: () => choose('enforce') }, t.enforce),
-        ),
+        modeButtons,
         h('div', { className: 'gua-field' },
-          h('label', { htmlFor: 'gua-policy' }, t.policy),
+          h('label', { htmlFor: id + '-policy' }, t.policy),
           h('input', {
-            id: 'gua-policy',
+            id: id + '-policy',
             className: 'gua-input',
             value: policyFile,
             disabled,
@@ -275,9 +286,9 @@ window.__ModuleLoader__.load({
           }),
         ),
         h('div', { className: 'gua-field' },
-          h('label', { htmlFor: 'gua-evidence' }, t.evidence),
+          h('label', { htmlFor: id + '-evidence' }, t.evidence),
           h('input', {
-            id: 'gua-evidence',
+            id: id + '-evidence',
             className: 'gua-input',
             value: evidenceDir,
             disabled,
@@ -287,13 +298,13 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'gua-actions' },
           h('button', { type: 'button', className: 'gua-btn', disabled, onClick: savePaths }, t.save),
-          message ? h('span', { className: message === t.saved ? 'gua-status' : 'gua-status gua-error', role: 'status' }, message) : null,
+          status,
         ),
         h('span', { className: 'gua-muted' }, `${t.current}: ${mode} · ${t.askMode}=${value.askMode || 'deny'}`),
       );
     }
 
-    exports.inject = ['slots', 'configForms'];
+    exports.inject = ['slots'];
     exports.apply = function apply(ctx) {
       function registerSlotWhenReady(name, key, register) {
         if (!ctx.slots) return;
@@ -324,6 +335,24 @@ window.__ModuleLoader__.load({
         }
       }
 
+      registerSlotWhenReady('plugins.tab', 'guard-assurance', () =>
+        ctx.slots.register(
+          { name: 'plugins.tab', id: 'guard-assurance', label: dict().title, order: 10, inject: () => ({ ctx }) },
+          (props) => h(Form, { ...props, ctx }),
+        ),
+      );
+      registerSlotWhenReady('settings.section', 'guard-assurance', () =>
+        ctx.slots.register(
+          { name: 'settings.section', id: 'guard-assurance', order: 34, label: () => dict().title, inject: () => ({ ctx }) },
+          (props) => h(Form, { ...props, view: 'page', ctx }),
+        ),
+      );
+      registerSlotWhenReady('conversation.input.dock', 'guard-assurance-dock', () =>
+        ctx.slots.register(
+          { name: 'conversation.input.dock', id: 'guard-assurance-dock', order: 50, inject: () => ({ ctx }) },
+          (props) => h(Form, { ...props, view: 'dock', ctx }),
+        ),
+      );
       // The row page: key is `<package name>#<row id>` and it is what makes the
       // row's Configure control appear on the package page.
       registerSlotWhenReady('plugins.row.config', ROW_KEY, () =>
