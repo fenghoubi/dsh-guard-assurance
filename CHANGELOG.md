@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.1.27-poc - 2026-12-16
+
+- Require canonical safe integers for increment plans. Accept one optional LF or CRLF on disk only. Regenerate existing plans to apply the new input checks.
+- Skip optional syntax hints when host prompt methods are unavailable. Guidance stays off by default.
+
+## 0.1.26-poc - 2026-12-15
+
+- Optional generic command syntax guidance for desktop reads and scoped text changes. Disabled by default.
+- Plan integer increments from the same input bytes used for the pinned digest.
+
+## 0.1.25-poc - 2026-12-15
+
+- Mask short authorization values and credentials in partially masked URLs. Add an independent pre-share check.
+- Record pre-execution before ordinary downstream hooks. Preserve downstream refusals when requesting native approval.
+- Include the host plugin version and the evaluated policy version and digest in the last-check file.
+
+## 0.1.24-poc - 2026-12-14
+
+- Compare external JSON receipts using the embedded receipt hash contract. Reject nonzero chain origins and malformed event IDs.
+- Mask quoted secrets and mixed-case environment assignments. Keep ordinary git upstream flags readable.
+- Capture policy-load denials with an unconfirmed binding. Resolve the active policy per invocation before asynchronous checks.
+- Keep one exported client entry. Make the configuration service optional, validate CLI options and support repository-relative evidence commands.
+
+## 0.1.23-poc - 2026-12-13
+
+- Add bounded read expressions and opt-in per-file text plans. Keep the desktop policy read-only.
+- Report the latest pre-execute and recording status separately from the configuration.
+
+## 0.1.22-poc - 2026-12-13
+
+- Restore profile-wide conversation controls and a settings section sharing the plugin configuration. Confirm downgrades and show path requirements.
+- Keep the runtime and policy unchanged for the three-mode comparison.
+
+## 0.1.21-poc - 2026-12-13
+
+- Use the packaged schemas for nested field lists and policy severity. Check custom policies for undeclared fields and invalid severity before upgrading.
+- Keep both schema files next to lib/ and verifier/ when copying the offline verifier.
+
+## 0.1.20-poc - 2026-12-13
+
+- Require exact tool coverage in both policy and evidence, plus engine identity for v0 and v1.
+- Require coverage.statement and a reason for every policy rule. Check custom files before upgrading.
+- Count tool dispatches by call ID and capture the expected denial reason in the isolated probe.
+
+## 0.1.19-poc - 2026-12-13
+
+- Require policy identity, version and provenance at load and verification. Check existing custom policies before updating.
+- Reject missing and unexpected top-level evidence fields for v0 and v1.
+- Verify computed PowerShell output and dispatch independently in the isolated host probe.
+
+## 0.1.18-poc - 2026-12-12
+
+- Preserve capture order for concurrent observations from one plugin instance.
+
+## 0.1.17-poc - 2026-12-11
+
+- Bind enforced observations to the canonical runtime policy digest and reject mismatched single-policy exports.
+- Export v1 evidence with unknown collection completeness. The verifier also reads v0 evidence.
+- Report recording failures locally and withhold free text when an explicitly configured exact-value list cannot load.
+- Read the configured redaction list for each recorded call, including after an in-place update.
+
 ## 0.1.16-poc - 2026-12-05
 
 - Package the observation converter alongside its tests and documentation.

@@ -58,15 +58,17 @@ node tools/observe-to-evidence.mjs `
 node verifier/verify.mjs `
   --evidence <LOCAL_EVIDENCE_DIR>/evidence-observed.json `
   --policy policies/example-pwsh-policy.json `
-  --expected-version 0.1.0-poc
+  --expected-version 0.2.0-poc
 ```
 
 Expected: `VERIFY OK`.
 
+When an enforcement policy cannot be loaded or evaluated, the hook denies the call. With recording enabled it records a blocked event with an unknown policy decision and no runtime digest. The exported event has a null binding and the verifier warns. Restore a readable policy and recheck. Invalid configuration or an unwritable destination can still prevent logging.
+
 ## 4. Disable and clean up
 
 - Select **Off** to disable observing and enforcing, or remove the plugin row.
-- Delete `observed.jsonl` / `evidence-observed.json` if no longer needed.
+- Remove the observed log, exported evidence and sibling .guard-status.json file when no longer needed.
 - Uninstall from the isolated profile if finished.
 
 ## 5. Boundaries

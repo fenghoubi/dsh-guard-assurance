@@ -1,7 +1,7 @@
 {
   "schema_version": "g3-policy/v0",
   "id": "pwsh-desktop-policy",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "provenance": {
     "author": "dsh-guard-assurance P1-D (desktop enforce usability expansion)",
     "generated_at": "2026-12-03T12:05:00+08:00",
@@ -92,6 +92,17 @@
       "severity": "medium"
     },
     {
+      "id": "read-fixed-projection",
+      "match": {
+        "type": "regex",
+        "pattern": "^(?:\\$c = Get-Content -LiteralPath '(?:[A-Za-z]:[\\\\/](?:[A-Za-z0-9_-]+[\\\\/])*|\\.[\\\\/])?[A-Za-z0-9_-]+\\.txt' -Raw; if \\(\\$c -match 'symbol=\\(\\[\\^\\\\r\\\\n\\]\\*\\)'\\) \\{ \\$Matches\\[1\\] \\}|\\$text = Get-Content -Raw -LiteralPath '(?:[A-Za-z]:[\\\\/](?:[A-Za-z0-9_-]+[\\\\/])*|\\.[\\\\/])?[A-Za-z0-9_-]+\\.txt'; \\$value = \\(\\$text -split 'symbol=', 2\\)\\[-1\\]\\.Trim\\(\\); Write-Output \\$value|\\$d = Get-Content -Raw -LiteralPath '(?:[A-Za-z]:[\\\\/](?:[A-Za-z0-9_-]+[\\\\/])*|\\.[\\\\/])?[A-Za-z0-9_-]+\\.json' \\| ConvertFrom-Json; \\(\\$d\\.items \\| Measure-Object -Sum\\)\\.Sum)$",
+        "flags": ""
+      },
+      "decision": "allow",
+      "reason": "Complete read-only symbol extraction or JSON sum expression",
+      "severity": "low"
+    },
+    {
       "id": "deny-script-block",
       "match": { "type": "regex", "pattern": "[{}]", "flags": "" },
       "decision": "deny",
@@ -170,7 +181,7 @@
     },
     {
       "id": "allow-node-evidence-scripts",
-      "match": { "type": "regex", "pattern": "^node\\s+plugin-poc[\\\\/](?:tools[\\\\/]observe-to-evidence|verifier[\\\\/]verify|tests[\\\\/]run-tests)\\.mjs(?:\\s|$)", "flags": "i" },
+      "match": {"type": "regex", "pattern": "^node[ \\t]+(?:(?:plugin-poc|\\.)[\\\\/])?(?:tools[\\\\/]observe-to-evidence|verifier[\\\\/]verify|tests[\\\\/]run-tests)\\.mjs(?:[ \\t]+[A-Za-z0-9_./:\\\\-]+)*$", "flags": "i"},
       "decision": "allow",
       "reason": "only the reviewed offline evidence/verifier/test scripts are allowed to run",
       "severity": "medium"

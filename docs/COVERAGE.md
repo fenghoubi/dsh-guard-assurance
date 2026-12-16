@@ -20,7 +20,7 @@ cover. It is deliberately narrower than a permission gateway.
 
 ## What the evidence can prove
 
-- The recorded command text existed at observation time.
+- The package contains the captured representation; it may be masked or truncated.
 - The evidence object is internally consistent (hash chain, policy provenance,
   receipt hash) and passes the verifier's checks.
 - For `mode=enforce` records, the plugin's policy decision and its own
@@ -32,6 +32,20 @@ cover. It is deliberately narrower than a permission gateway.
 - That a `blocked` outcome was not later overridden by another component.
 - That the evidence was not rebuilt wholesale by the same user.
 - Coverage of file/PTC/outer, Auto, or Full access.
+
+## Evidence contract, package 0.1.17-poc
+
+| Field | Interpretation |
+|---|---|
+| event.policy | Policy supplied for this export. Its canonical digest is checked offline. |
+| runtime_policy_sha256 | Recorded at decision time for new Enforce observations. The v1 verifier compares it with the supplied policy. Null means no recorded binding. Observe uses null; an old Enforce observation imported as v1 also uses null and receives a warning. A v0 package has no such field. |
+| decision / policy_decision | In Enforce these are the hook response and the runtime policy opinion. In Observe the hook decision is unknown; offline evaluation is skipped for masked text. |
+| actual_outcome | A pre-execute deny yields blocked at this hook. The allow path records unknown. Execution output requires a separate observation. |
+| receipt.status | The observed-log converter uses unknown for collection completeness. A valid chain covers the records present. Older ok receipts carry no completeness guarantee. |
+
+Use one evidence directory per active writer. Independent processes have separate write queues.
+
+The UI Enforce setting also enables recording. A hand-written profile may enforce without recording. A write failure increments an instance-local count in the host warning log. A configuration or policy error can yield a denial with a warning and no event. These diagnostics contain no command text. A multi-policy log must be separated by recorded digest before single-policy export; preserve its original copy.
 
 ## Runtime notes (validated 2026-12-03)
 

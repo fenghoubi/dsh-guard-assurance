@@ -1,7 +1,10 @@
 export function parseJsonLines(text) {
-  return text.split(/\r?\n/).filter((line) => line.trim() !== '').map((line, i) => {
-    try { return JSON.parse(line); } catch (err) { throw new Error(`line ${i + 1}: ${err.message}`); }
-  });
+  const records = [];
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    try { records.push(JSON.parse(line)); } catch (err) { throw new Error(`line ${i + 1}: ${err.message}`); }
+  }
+  return records;
 }
 
 export function pick(obj, ...keys) {

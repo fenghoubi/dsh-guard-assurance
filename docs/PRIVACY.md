@@ -1,5 +1,11 @@
 # Privacy and retention
 
+## Sharing boundary
+
+Existing logs may contain short credentials or password fragments. Do not send them. Regenerate evidence into a fresh path with --share and run the verifier with --share before manual review. Rotate any credentials that were actually disclosed.
+
+The pre-execute hook requests first position among ordinary listeners. A later listener requesting first position can still stop the chain before Guard. The recorded decision describes this guard only. A downstream exception or refusal does not turn a recorded allow into proof of execution. A status file shows the last observed call, plugin version and, when evaluated, the policy version and digest. Off does not update that file.
+
 ## What is recorded
 
 With `observe: true`, the bundle writes one JSON object per `pwsh`
@@ -18,6 +24,8 @@ credentials). Treat `observed.jsonl` as sensitive local data.
 - The bundle does not upload, send, or call the network.
 - Evidence stays in the configured local directory.
 - The verifier is offline and read-only.
+
+With secretValuesFile configured, each recorded call reads its own instance's file. Updating that file takes effect at the next recorded call; removing the option restores pattern-based masking. If reading or redaction fails, the writer substitutes an opaque call reference and masks the command. Operators should secure the list itself and monitor local warnings.
 
 ## Retention and deletion
 

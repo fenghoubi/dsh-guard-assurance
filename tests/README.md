@@ -1,5 +1,7 @@
 # Tests
 
+For the isolated DSH host regression, load tests/host-probe.mjs after Guard in a disposable dsh-base profile. Set REVIEW_MODE to off, observe or enforce and set Guard to the matching mode. Use the synthetic tests/host-policy.json and a fresh evidence directory per run. Set REVIEW_RESULTS to a writable result filename. The probe submits three pwsh calculations, checks dispatch by call ID and exits the test process. Run each mode in its own process.
+
 ```sh
 node tests/run-tests.mjs
 node tests/make-example.mjs

@@ -1,17 +1,3 @@
-/**
- * Browser half of dsh-guard-assurance: the row's configuration page on the
- * Plugins page.
- *
- * Registration follows the community `dsh-fs-search-timeout` plugin verbatim:
- * `window.__ModuleLoader__.load({ id: <package name>, factory })` returns the
- * `Module` namespace, `apply` registers through `ctx.slots.inject(...)` and
- * `ctx.slots.register({ name, key, order, inject: () => ({ ctx }) })`, and the
- * key is `<package name>#<row id>` exactly as
- * `rowConfigKey(bundle, rowId)` in @deepseek-ai/dsh-client-ui-plugin-manager's
- * `config-ledger.ts` builds it. Only a registered key makes
- * `PluginManagerPage` render the row's Configure control (RowsSection) and the
- * row detail page.
- */
 window.__ModuleLoader__.load({
   id: '@local/dsh-guard-assurance',
   factory(require) {
@@ -29,7 +15,11 @@ window.__ModuleLoader__.load({
     const zh = {
       title: '命令守卫',
       summary: '只覆盖 pwsh：关闭、观察或强制。插件保留在安装列表中。',
-      description: '关闭会停止记录和强制执行。插件可随时重新启用。',
+      description: '此配置档的所有会话共用设置。下一次 pwsh 调用读取新模式。同路径策略内容变更后请重启配置档。启用强制会设 askMode=deny。请查宿主日志确认有无策略或写入错误，并核对证据目录中的 observed.jsonl。',
+      profile: '全部会话 · pwsh',
+      guidance: '强制模式下向模型提供通用命令格式（不包含实际路径或写入值）',
+      setup: '请先在设置 → 命令守卫中保存路径。',
+      confirmObserve: '切换到观察后，当前配置档的所有会话将停止强制拦截。继续？',
       off: '关闭',
       observe: '观察',
       enforce: '强制',
@@ -41,7 +31,7 @@ window.__ModuleLoader__.load({
       loading: '正在读取配置…',
       unavailable: '此 profile 不提供配置写入。',
       readOnly: '只读',
-      current: '当前',
+      current: '已配置',
       askMode: 'askMode',
       pwshOnly: '仅覆盖 pwsh；文件/PTC/outer 不在本插件覆盖范围。',
       policyPlaceholder: 'C:/path/to/policy.json',
@@ -51,7 +41,11 @@ window.__ModuleLoader__.load({
     const en = {
       title: 'Guard assurance',
       summary: 'pwsh only: off, observe, or enforce. The plugin stays installed.',
-      description: 'Off disables recording and enforcement. You can re-enable the plugin at any time.',
+      description: 'Applies to all sessions in this profile on the next pwsh call. Restart the profile after editing a policy in place. Enforce sets askMode=deny. Check host logs for policy or write failures and verify observed.jsonl in the evidence directory.',
+      profile: 'All sessions · pwsh',
+      guidance: 'Give the model generic command syntax in Enforce (no paths or values)',
+      setup: 'Save paths in Settings → Guard assurance first.',
+      confirmObserve: 'Stop enforcing for every session in this profile and switch to Observe?',
       off: 'Off',
       observe: 'Observe',
       enforce: 'Enforce',
@@ -63,7 +57,7 @@ window.__ModuleLoader__.load({
       loading: 'Loading configuration…',
       unavailable: 'Configuration writes are unavailable in this profile.',
       readOnly: 'Read-only',
-      current: 'Current',
+      current: 'Configured',
       askMode: 'askMode',
       pwshOnly: 'pwsh only; file/PTC/outer coverage is out of scope.',
       policyPlaceholder: 'C:/path/to/policy.json',
@@ -86,6 +80,10 @@ window.__ModuleLoader__.load({
 .gua-btn:hover:not(:disabled) { border-color: var(--dsw-alias-brand-primary); }
 .gua-btn[data-active="true"] { background: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-inverted, #fff); }
 .gua-btn:disabled { opacity: 0.5; cursor: default; }
+.gua-dock { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:4px 8px; font-size:12px; }
+.gua-dock .gua-actions { gap:3px; }
+.gua-dock .gua-btn { padding:3px 8px; font-size:12px; }
+.gua-btn:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .gua-field { display: grid; gap: 4px; }
 .gua-field label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .gua-input { height: 32px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; }
@@ -113,10 +111,11 @@ window.__ModuleLoader__.load({
         // Accessing configForms on a context that did not inject it throws in
         // the client proxy. Treat that as "no scope" instead of crashing the
         // whole slot; the owner form prop remains the primary source.
-        if (!ctx.configForms) return null;
+        const forms = typeof ctx.get === 'function' ? ctx.get('configForms') : ctx.configForms;
+        if (!forms) return null;
         for (const candidate of [ENTRY, 'include:' + ENTRY, PKG]) {
           try {
-            const scope = ctx.configForms.get(candidate);
+            const scope = forms.get(candidate);
             if (scope) return scope;
           } catch {
             // Try the next candidate.
@@ -141,17 +140,56 @@ window.__ModuleLoader__.load({
       return snapshot && snapshot.value && typeof snapshot.value === 'object' ? snapshot.value : {};
     }
 
+    function Health() {
+      const zh = dict().off === '关闭';
+      const [handle, select] = React.useState(null);
+      const [text, show] = React.useState('');
+      React.useEffect(() => {
+        if (!handle) return;
+        let done = false;
+        async function refresh() {
+          try {
+            const file = await handle.getFile();
+            if (file.size > 1024) throw Error();
+            const {at,state,mode,decision,writeFailures,version,policyVersion,policyDigest} = JSON.parse(await file.text());
+            const labels = {recorded:zh?'已记录':'Recorded','write-error':zh?'记录失败':'Write failed','policy-error':zh?'策略错误':'Policy error'};
+            if (!Object.hasOwn(labels,state) || !['enforce','observe'].includes(mode) ||
+                !['deny','allow','ask','unknown'].includes(decision) || !Number.isSafeInteger(at) || !Number.isSafeInteger(writeFailures)) throw Error();
+            const versions = [];
+            if (/^\d+\.\d+\.\d+(-poc)?$/.test(version)) versions.push('Guard '+version);
+            if (/^\d+\.\d+\.\d+$/.test(policyVersion) && /^[a-f0-9]{64}$/.test(policyDigest))
+              versions.push((zh?'策略 ':'Policy ')+policyVersion+' #'+policyDigest.slice(0,12));
+            if (!done) show([new Date(at).toLocaleString(),...versions,dict()[mode],decision,labels[state],(zh?'累计写入失败 ':'Write failures ')+writeFailures].join(' · '));
+          } catch { if (!done) show(zh?'状态不可读，请检查宿主日志':'Status unavailable. Check host logs.'); }
+        }
+        refresh();
+        const timer = setInterval(refresh,2000);
+        return () => { done = true; clearInterval(timer); };
+      },[handle]);
+      if (!window.showOpenFilePicker) return h('span',{className:'gua-muted'},zh?'请查看证据目录同级的 .guard-status.json':'Check the sibling .guard-status.json file');
+      return h('div',{className:'gua-actions'},
+        h('button',{type:'button',className:'gua-btn',onClick:async()=>{
+          try {
+            const [file] = await window.showOpenFilePicker();
+            if (!file.name.endsWith('.guard-status.json')) throw Error();
+            select(file);
+          } catch (e) { if (e.name !== 'AbortError') {select(null);show(zh?'请选择 .guard-status.json':'Select a .guard-status.json file');} }
+        }},zh?'查看最近预检 · 选择状态文件':'Last check · select status file'),
+        h('span',{role:'status'},text));
+    }
+
     function Form({ view, form: owner, ctx }) {
       const t = dict();
-      const scopeRef = React.useRef(owner ? null : resolveScope(ctx));
-      const [fallback, setFallback] = React.useState(() => snapshotOf(scopeRef.current));
+      const [scope] = React.useState(() => owner ? null : resolveScope(ctx));
+      const dock = view === 'dock';
+      const uid = React.useId();
+      const [fallback, setFallback] = React.useState(() => snapshotOf(scope));
       const [policyFile, setPolicyFile] = React.useState('');
       const [evidenceDir, setEvidenceDir] = React.useState('');
       const [message, setMessage] = React.useState('');
       const [busy, setBusy] = React.useState(false);
 
       React.useEffect(() => {
-        const scope = scopeRef.current;
         if (!scope || typeof scope.subscribe !== 'function') return undefined;
         setFallback(snapshotOf(scope));
         return scope.subscribe(() => setFallback(snapshotOf(scope)));
@@ -166,17 +204,16 @@ window.__ModuleLoader__.load({
         setEvidenceDir(value.evidenceDir || '');
       }, [value.policyFile, value.evidenceDir]);
 
-      if (view === 'summary') {
-        return h('span', { className: 'gua-muted' }, `${mode} · ${t.pwshOnly}`);
-      }
+
       if (snapshot.status === 'loading') {
         return h('div', { className: 'gua-form' }, h('span', { className: 'gua-muted' }, t.loading));
       }
-      if (snapshot.status === 'unavailable' || (!owner && !scopeRef.current)) {
+      if (snapshot.status === 'unavailable' || (!owner && !scope)) {
         return h('div', { className: 'gua-form' }, h('span', { className: 'gua-muted' }, t.unavailable));
       }
 
-      const writable = (!owner || snapshot.writable !== false) && snapshot.status === 'ready';
+      if (view === 'summary') return h('span', { className: 'gua-muted' }, t[mode] + ' · ' + t.pwshOnly);
+      const writable = snapshot.writable !== false && snapshot.status === 'ready';
       const disabled = !writable || busy;
 
       async function write(ops) {
@@ -184,18 +221,17 @@ window.__ModuleLoader__.load({
         // fence to the snapshot the form was built from. The bare ConfigForm
         // scope exposes mutate/set with the same op shape.
         if (owner && typeof owner.mutate === 'function') return owner.mutate(ops, snapshot.revision);
-        const scope = scopeRef.current;
         if (scope && typeof scope.mutate === 'function') return scope.mutate(ops, snapshot.revision);
-        if (scope && typeof scope.set === 'function') {
-          let accepted = true;
-          for (const op of ops) accepted = (await scope.set(op.path[0], op.value)) && accepted;
-          return accepted;
-        }
         throw new Error(t.unavailable);
       }
 
       async function choose(next) {
         setMessage('');
+        if (dock && next !== 'off' && (!evidenceDir.trim() || (next === 'enforce' && !policyFile.trim()))) {
+          setMessage(t.setup);
+          return;
+        }
+        if (next === 'observe' && mode === 'enforce' && !window.confirm(t.confirmObserve)) return;
         if (next !== 'off' && !evidenceDir.trim()) {
           setMessage(t.evidence + ': ' + t.evidencePlaceholder);
           return;
@@ -243,7 +279,8 @@ window.__ModuleLoader__.load({
           const ops = [];
           if (policyFile.trim()) ops.push({ op: 'set', path: ['policyFile'], value: policyFile.trim() });
           if (evidenceDir.trim()) ops.push({ op: 'set', path: ['evidenceDir'], value: evidenceDir.trim() });
-          const accepted = ops.length === 0 ? true : await write(ops);
+          if (!ops.length) return setMessage(t.setup);
+          const accepted = await write(ops);
           setMessage(accepted ? t.saved : t.refused);
         } catch (error) {
           setMessage(String((error && error.message) || error));
@@ -252,21 +289,44 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const controls = h('div', { className: 'gua-actions', role: 'group', 'aria-label': t.title },
+        ['off', 'observe', 'enforce'].map(key => h('button', {
+          type: 'button', key, className: 'gua-btn', 'data-active': mode === key,
+          'aria-pressed': mode === key, disabled: disabled || mode === key,
+          onClick: () => choose(key),
+        }, t[key])),
+      );
+      if (dock) return h('div', { className: 'gua-dock' },
+        h('span', { title: t.description }, t.title + ' · ' + t.profile + ' · ' + t.current),
+        controls,
+        h('span', { role: 'status' }, writable ? message : t.readOnly),
+      );
+
       return h('div', { className: 'gua-form' },
         h('div', { className: 'gua-head' },
           h('span', { className: 'gua-title' }, t.title),
           h('span', { className: 'gua-muted' }, snapshot.writable === false ? t.readOnly : ''),
         ),
         h('span', { className: 'gua-muted' }, t.description),
-        h('div', { className: 'gua-actions' },
-          h('button', { type: 'button', className: 'gua-btn', 'data-active': mode === 'off', disabled, onClick: () => choose('off') }, t.off),
-          h('button', { type: 'button', className: 'gua-btn', 'data-active': mode === 'observe', disabled, onClick: () => choose('observe') }, t.observe),
-          h('button', { type: 'button', className: 'gua-btn', 'data-active': mode === 'enforce', disabled, onClick: () => choose('enforce') }, t.enforce),
-        ),
+        h(Health),
+        h('label', {className:'gua-muted'},
+          h('input', {type:'checkbox',checked:value.guidance === true,disabled,
+            onChange:async event=>{
+              const enabled = event.target.checked;
+              setBusy(true);
+              try {
+                const accepted = await write([{op:'set',path:['guidance'],value:enabled}]);
+                setMessage(accepted ? t.saved : t.refused);
+              } catch { setMessage(t.refused); }
+              finally { setBusy(false); }
+            },
+          }), ' ', t.guidance),
+
+        controls,
         h('div', { className: 'gua-field' },
-          h('label', { htmlFor: 'gua-policy' }, t.policy),
+          h('label', { htmlFor: uid + '-policy' }, t.policy),
           h('input', {
-            id: 'gua-policy',
+            id: uid + '-policy',
             className: 'gua-input',
             value: policyFile,
             disabled,
@@ -275,9 +335,9 @@ window.__ModuleLoader__.load({
           }),
         ),
         h('div', { className: 'gua-field' },
-          h('label', { htmlFor: 'gua-evidence' }, t.evidence),
+          h('label', { htmlFor: uid + '-evidence' }, t.evidence),
           h('input', {
-            id: 'gua-evidence',
+            id: uid + '-evidence',
             className: 'gua-input',
             value: evidenceDir,
             disabled,
@@ -289,11 +349,11 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'gua-btn', disabled, onClick: savePaths }, t.save),
           message ? h('span', { className: message === t.saved ? 'gua-status' : 'gua-status gua-error', role: 'status' }, message) : null,
         ),
-        h('span', { className: 'gua-muted' }, `${t.current}: ${mode} · ${t.askMode}=${value.askMode || 'deny'}`),
+        h('span', { className: 'gua-muted' }, `${t.current}: ${t[mode]} · ${t.askMode}=${value.askMode || 'deny'}`),
       );
     }
 
-    exports.inject = ['slots', 'configForms'];
+    exports.inject = ['slots'];
     exports.apply = function apply(ctx) {
       function registerSlotWhenReady(name, key, register) {
         if (!ctx.slots) return;
@@ -324,6 +384,18 @@ window.__ModuleLoader__.load({
         }
       }
 
+      registerSlotWhenReady('conversation.input.dock', ENTRY, () =>
+        ctx.slots.register(
+          { name: 'conversation.input.dock', id: ENTRY, order: 20, inject: () => ({}) },
+          () => h(Form, { ctx, view: 'dock' }),
+        ),
+      );
+      registerSlotWhenReady('settings.section', ENTRY, () =>
+        ctx.slots.register(
+          { name: 'settings.section', id: ENTRY, order: 35, label: () => dict().title, inject: () => ({}) },
+          () => h(Form, { ctx, view: 'page' }),
+        ),
+      );
       // The row page: key is `<package name>#<row id>` and it is what makes the
       // row's Configure control appear on the package page.
       registerSlotWhenReady('plugins.row.config', ROW_KEY, () =>

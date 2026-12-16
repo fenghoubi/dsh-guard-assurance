@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-guard-assurance",
-  "version": "0.1.16-poc",
+  "version": "0.1.27-poc",
   "private": true,
   "repository": {
     "type": "git",
@@ -30,6 +30,7 @@
     "adapters",
     "tests",
     "tools/observe-to-evidence.mjs",
+    "tools/scope.mjs",
     "examples",
     "README.md",
     "SECURITY.md",
@@ -40,7 +41,6 @@
     "docs",
     "LICENSE",
     "BACKLOG.md",
-    "client.js",
     "client-ui.js",
     "icon.svg",
     "locale/*.json"

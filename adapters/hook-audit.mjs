@@ -18,7 +18,7 @@ export function adapt(text, { idPrefix = 'hook-audit' } = {}) {
       return e.startsWith('pre_tool') || e.startsWith('pretool');
     })
     .map((rec, i) => makeDraft({
-      event_id: pick(rec, 'call_id', 'callId', 'event_id', 'id', 'cmd_sha256') ?? `${idPrefix}-${i + 1}`,
+      event_id: pick(rec, 'call_id', 'callId', 'event_id', 'id') ?? `${idPrefix}-${i + 1}`,
       ts: pick(rec, 'ts', 'timestamp', 'time'),
       source,
       source_ref: pick(rec, 'session', 'sessionId', 'session_id', 'call_id', 'cmd_sha256') ?? `${idPrefix}-${i + 1}`,

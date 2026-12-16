@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://local.dsh/guard-assurance/evidence.schema.json",
-  "title": "G3 assurance evidence v0",
+  "title": "G3 assurance evidence v0/v1",
   "description": "Decision events + policy provenance + receipt. Hashes use UTF-8 JSON canonicalization with object keys sorted and no insignificant whitespace; event hash excludes the event's hash field; chain head is the last event hash.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "engine", "generated_at", "policy", "receipt", "events", "chain"],
   "properties": {
-    "schema_version": { "const": "g3-evidence/v0" },
+    "schema_version": { "enum": ["g3-evidence/v0", "g3-evidence/v1"] },
     "engine": {
       "type": "object",
       "additionalProperties": false,
@@ -52,12 +52,15 @@
       "required": ["algorithm", "genesis", "head_hash", "count"],
       "properties": {
         "algorithm": { "const": "sha256" },
-        "genesis": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "genesis": { "type": "string", "const": "0000000000000000000000000000000000000000000000000000000000000000" },
         "head_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
         "count": { "type": "integer", "minimum": 1 }
       }
     }
   },
+  "if": { "properties": { "schema_version": { "const": "g3-evidence/v1" } } },
+  "then": { "properties": { "events": { "items": { "required": ["runtime_policy_sha256"] } } } },
+  "else": { "properties": { "events": { "items": { "not": { "required": ["runtime_policy_sha256"] } } } } },
   "$defs": {
     "event": {
       "type": "object",
@@ -89,6 +92,7 @@
         "mode": { "enum": ["observe", "enforce", "imported"] },
         "enforced": { "type": "boolean" },
         "policy_decision": { "enum": ["allow", "deny", "ask", "unknown"] },
+        "runtime_policy_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
         "actual_outcome": { "enum": ["executed", "blocked", "unknown", "not-run"] },
         "policy": {
           "type": "object",

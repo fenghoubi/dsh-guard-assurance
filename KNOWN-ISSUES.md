@@ -29,7 +29,7 @@ list is not a security certification.
    are not covered. Native sandboxing or disabling those paths remains the
    primary control.
 7. Enforce is opt-in and narrow. `enforce: true` is not a general sandbox. It can
-   block concurrent sessions and writes. The default is observe-only.
+   block concurrent sessions and writes. The default is Off. In hand-written configuration, enforcement can run without recording.
 8. No Auto or Full access. The plugin does not use or replace Auto review and
    never enables Full access.
 

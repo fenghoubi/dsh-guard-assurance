@@ -1,0 +1,43 @@
+{
+  "rules": [
+    {
+      "decision": "allow",
+      "match": {
+        "type": "literal",
+        "value": "REVIEW_ALLOW"
+      },
+      "id": "allow",
+      "reason": "Review fixture allow"
+    },
+    {
+      "decision": "deny",
+      "match": {
+        "type": "literal",
+        "value": "REVIEW_DENY"
+      },
+      "id": "deny",
+      "reason": "Review fixture deny"
+    }
+  ],
+  "schema_version": "g3-policy/v0",
+  "version": "1.0.0",
+  "id": "review-policy",
+  "default_decision": "ask",
+  "coverage": {
+    "not_covered": [
+      "file",
+      "ptc",
+      "outer"
+    ],
+    "tools": [
+      "pwsh"
+    ],
+    "statement": "Only synthetic pwsh calls in this profile."
+  },
+  "provenance": {
+    "baseline": "Isolated profile with a local test dispatcher",
+    "author": "local-review",
+    "source": "Synthetic host probe",
+    "generated_at": "2026-12-11T14:03:07.6355348Z"
+  }
+}
