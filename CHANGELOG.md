@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.28-poc - 2026-12-16
+
+- Give an explicit bilingual read template for text and JSON. Keep aggregation in the model response and leave the desktop rules unchanged.
+- Check that the suggested JSON read is allowed and a loop remains denied.
+
 ## 0.1.27-poc - 2026-12-16
 
 - Require canonical safe integers for increment plans. Accept one optional LF or CRLF on disk only. Regenerate existing plans to apply the new input checks.

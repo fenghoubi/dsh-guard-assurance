@@ -20,6 +20,8 @@ The highlighted button shows the saved configuration. Check the host log for pol
 
 Settings → Guard assurance can enable guidance for all sessions in a profile. In Enforce, supported hosts add generic syntax templates to model context for the desktop policy or scoped text plan. They contain no actual filenames, paths, values or file data. Start a fresh session after switching. The setting is off by default and does not change policy decisions or native permissions.
 
+For plain text and JSON reads, the optional bilingual hint asks the model to read the requested file with one command and compute the answer in its response. A model can still produce a rejected command.
+
 For a signed integer adjustment use node tools/scope.mjs ROOT NAME.txt increment DELTA POLICY.json. Since 0.1.27, use 0 or an optional minus followed by a nonzero digit and decimal digits. Reject -0, plus signs, leading zeros, BOM and surrounding spaces. Only the original file may have one final LF or CRLF. The digest includes that terminator. Input, delta and result must be safe integers. The tool computes the pinned replacement locally. The guidance requests an initial read and independent calculation. The guard checks the current file digest and command. It does not enforce a prior model read. Protect the generated policy as it contains the expected value.
 
 ## Optional text plan (0.1.23+ only)
@@ -63,7 +65,7 @@ npm pack --ignore-scripts
 Install into an isolated profile:
 
 ```sh
-dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.27-poc.tgz
+dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.28-poc.tgz
 ```
 
 Add the plugin row in that profile's `cordis.patch.yml`:

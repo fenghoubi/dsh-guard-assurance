@@ -858,6 +858,14 @@ ok('guidance follows volatile mode and policy without disclosing plan data',()=>
     config.enforce=true;
     config.policyFile=path.join(root,'policies/desktop-pwsh-policy.json');
     assert.match(text(),/Guard read guidance/);
+    assert.match(text(),/求和/);
+    assert.doesNotMatch(text(),/dataset|private\.txt|score\.txt/);
+    const template=text().split('\n')[1];
+    assert.equal(template,"Get-Content -LiteralPath './FILE'");
+    const desktop=loadPolicy(config.policyFile);
+    const decide=command=>evaluate(desktop,{tool:'pwsh',command}).decision;
+    assert.equal(decide(template.replace('FILE','dataset.json')),'allow');
+    assert.equal(decide("$raw = Get-Content -LiteralPath './dataset.json' -Raw; foreach ($n in $raw) { $sum += $n }"),'deny');
     config.policyFile=path.join(dir,'missing.json');
     assert.equal(text(),'');
     for(const v of ['2.5','01','1e3','9007199254740991'])assert.throws(()=>scopedPolicy(dir,'private.txt','increment',v));
