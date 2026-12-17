@@ -90,6 +90,10 @@ export function verifyEvidence(evidence, policy, options = {}) {
       }
       if (!validTime(event.ts)) errors.push(`event[${i}] invalid timestamp`);
       for (const key of REQUIRED) if (event?.[key] === undefined) errors.push(`event[${i}] missing ${key}`);
+      if (typeof event.source_ref !== 'string' || !event.source_ref) errors.push(`event[${i}] invalid source_ref`);
+      if (typeof event.tool !== 'string' || !event.tool) errors.push(`event[${i}] invalid tool`);
+      if (typeof event.command !== 'string' || !event.command) errors.push(`event[${i}] invalid command`);
+      if (typeof event.reason !== 'string') errors.push(`event[${i}] reason must be string`);
       if (!v1 && event.mode === 'enforce') warnings.push(`event[${i}] legacy runtime policy unconfirmed`);
       if (v1) {
         const digest = event.runtime_policy_sha256;
@@ -144,6 +148,7 @@ export function verifyEvidence(evidence, policy, options = {}) {
   if (!evidence?.receipt || typeof evidence.receipt !== 'object') {
     errors.push('receipt missing');
   } else {
+    if (typeof evidence.receipt.id !== 'string' || !evidence.receipt.id) errors.push('invalid receipt.id');
     if (!validTime(evidence.receipt.issued_at)) errors.push('invalid receipt.issued_at');
     if (!isHex64(evidence.receipt.sha256)) errors.push('receipt.sha256 must be 64 lowercase hex');
     if (evidence.receipt.sha256 !== receiptHash(evidence.receipt)) errors.push('receipt hash mismatch');

@@ -12,6 +12,7 @@ import { buildEvidence } from '../lib/evidence.mjs';
 export function convert({ observed, policy, receiptId = 'rcpt-observed' }) {
   const policyObj = loadPolicy(policy);
   const records = parseJsonLines(fs.readFileSync(observed, 'utf8'));
+  if (records.length === 0) throw new Error('observed log contains no events');
   const digest = hashCanonical(policyObj);
   const drafts = records.map((rec, index) => {
     const enforce = rec.mode === 'enforce';
@@ -24,9 +25,9 @@ export function convert({ observed, policy, receiptId = 'rcpt-observed' }) {
     const policyDecision = rec.policy_decision ?? result?.decision ?? 'unknown';
     let reason;
     if (enforce) {
-      reason = rec.failure === 'policy-error' && rec.decision === 'deny'
-        ? 'policy evaluation failed (fail-closed)'
-        : `enforced pre-execute (${String(rec.decision ?? 'unknown')}; policy=${policyDecision}; no execution if deny)`;
+      if (rec.failure === 'policy-error' && rec.decision === 'deny') reason = 'policy evaluation failed (fail-closed)';
+      else if (rec.decision === 'deny' && policyDecision === 'allow' && typeof rec.reason === 'string' && rec.reason) reason = rec.reason;
+      else reason = `enforced pre-execute (${String(rec.decision ?? 'unknown')}; policy=${policyDecision}; no execution if deny)`;
     } else {
       reason = result
         ? `observed pre-execute; offline policy=${result.decision}: ${result.reason} (not the runtime decision)`

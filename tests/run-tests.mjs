@@ -874,6 +874,124 @@ ok('guidance follows volatile mode and policy without disclosing plan data',()=>
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 
+ok('auth hashtable, quoted auth, unprefixed userinfo, empty fields and whitespace plans', () => {
+  for (const sample of [
+    'Invoke-RestMethod -Headers @{ Authorization = "Bearer SAMPLE24" }',
+    'Authorization: Bearer "my SAMPLE24 token"',
+    "Authorization: Bearer 'my SAMPLE24 token'",
+    'alice:SAMPLE24secret@proxy.example.test',
+  ]) {
+    const masked = redactText(sample).text;
+    assert.doesNotMatch(masked, /SAMPLE24/);
+    assert.deepEqual(redactText(masked), { text: masked, hits: [] });
+    assert.ok(shareFindings(sample).length > 0, sample);
+    assert.deepEqual(shareFindings(masked), [], masked);
+  }
+  assert.equal(redactText('curl -H "Authorization: Bearer SAMPLE24" https://x').text, 'curl -H "Authorization: Bearer ***" https://x');
+  assert.ok(shareFindings('Authorization: Bearer "*** tail"').includes('partial-mask'));
+  assert.ok(shareFindings('Authorization = "*** tail"').includes('partial-mask'));
+
+  for (const [field, bad] of [
+    ['command', { ...baseEvents()[0], command: '' }],
+    ['source_ref', { ...baseEvents()[0], source_ref: '' }],
+  ]) {
+    const ev = buildEvidence(policy, [bad], valid.receipt);
+    assert.ok(verifyEvidence(ev, policy).errors.some(e => e.includes(`invalid ${field}`)));
+  }
+  const evEmptyReceipt = buildEvidence(policy, baseEvents(), { id: '', status: 'ok', issued_at: valid.receipt.issued_at });
+  assert.ok(verifyEvidence(evEmptyReceipt, policy).errors.includes('invalid receipt.id'));
+
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-empty-')));
+  try {
+    const emptyLog = path.join(dir, 'empty.jsonl');
+    fs.writeFileSync(emptyLog, '\n  \n');
+    assert.throws(() => convertObserved({ observed: emptyLog, policy: path.join(root, 'policies/example-pwsh-policy.json') }), /no events/);
+    fs.writeFileSync(path.join(dir, 'a.txt'), '10');
+    assert.throws(() => scopedPolicy(dir, 'a.txt', 'set', '   '));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+await okAsync('inScope denial keeps reason, write-error keeps policy metadata, UI handles confirm/empty save/semver', async () => {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-meta-')));
+  const warn = console.warn;
+  try {
+    console.warn = () => {};
+    fs.writeFileSync(path.join(dir, 'note.txt'), 'draft');
+    const plan = scopedPolicy(dir, 'note.txt', 'set', 'ready');
+    const policyFile = path.join(dir, 'plan.json');
+    fs.writeFileSync(policyFile, JSON.stringify(plan.policy));
+    const evidenceDir = path.join(dir, 'events');
+    let handler;
+    applyPlugin({ workingDirectory: { ensure: async () => dir }, on(_, fn) { handler = fn; } }, { enforce: true, observe: true, policyFile, evidenceDir });
+    const denied = await handler({ callId: 'scope-1', agent: {}, name: 'pwsh', arguments: { command: plan.write, workdir: '..' } }, () => 'continued');
+    assert.equal(denied.kind, 'deny');
+    const observed = path.join(evidenceDir, 'observed.jsonl');
+    const rec = JSON.parse(fs.readFileSync(observed, 'utf8').trim());
+    assert.equal(rec.reason, 'text plan scope or input changed');
+    const converted = convertObserved({ observed, policy: policyFile });
+    assert.equal(converted.events[0].reason, 'text plan scope or input changed');
+
+    const blockedDir = path.join(dir, 'blocked');
+    fs.writeFileSync(blockedDir, 'occupied');
+    let errHandler;
+    applyPlugin({ on(_, fn) { errHandler = fn; } }, { enforce: true, observe: true, policyFile, evidenceDir: blockedDir });
+    await errHandler({ callId: 'err-1', name: 'pwsh', arguments: { command: 'Get-ChildItem' } }, () => 'continued');
+    const status = JSON.parse(fs.readFileSync(blockedDir + '.guard-status.json', 'utf8'));
+    assert.equal(status.state, 'write-error');
+    assert.equal(status.policyVersion, plan.policy.version);
+    assert.equal(status.policyDigest, hashCanonical(plan.policy));
+  } finally { console.warn = warn; fs.rmSync(dir, { recursive: true, force: true }); }
+
+  const script = fs.readFileSync(path.join(root, 'client-ui.js'), 'utf8');
+  const slots = new Map(), writes = [];
+  let statusMsg = '', hookIdx = 0;
+  const state = { status: 'ready', revision: 7, writable: true, value: { enforce: true, observe: true } };
+  const scope = { getSnapshot: () => state, mutate: (...args) => { writes.push(args); return true; } };
+  const react = {
+    createElement: (type, props, ...children) => typeof type === 'function' ? type(props) : { type, props, children },
+    useState: x => [hookIdx++ === 3 ? '/tmp/ev' : (typeof x === 'function' ? x() : x), v => { if (typeof v === 'string' && v) statusMsg = v; }],
+    useId: () => 'id', useEffect: () => {},
+  };
+  const windowObj = {
+    __ModuleLoader__: {
+      load: ({ factory }) => factory(() => react).apply({
+        configForms: { get: () => scope },
+        slots: { register: ({ name }, render) => slots.set(name, render) },
+      }),
+    },
+  };
+  vm.runInNewContext(script, { window: windowObj, console: { info() {} } });
+  const dockButtons = slots.get('conversation.input.dock')().children[1].children[0].map(b => b.props);
+  await dockButtons[1].onClick();
+  await dockButtons[0].onClick();
+  assert.equal(writes.length, 2);
+  const page = slots.get('settings.section')();
+  const findSave = node => {
+    if (!node || typeof node !== 'object') return null;
+    if (node.type === 'button' && node.children?.[0] === 'Save paths') return node.props.onClick;
+    for (const child of [].concat(node.children || [])) { const found = findSave(child); if (found) return found; }
+    return null;
+  };
+  await findSave(page)();
+  assert.match(statusMsg, /Enter a policy file or evidence directory path/);
+
+  let healthText = '';
+  const healthReact = {
+    createElement: (type, props, ...children) => typeof type === 'function' ? type(props) : { type, props, children },
+    useState: x => [x === null ? { getFile: async () => ({ size: 200, text: async () => JSON.stringify({ at: Date.now(), version: '0.1.28-poc', policyVersion: '0.2.0-rc.1', policyDigest: 'a'.repeat(64), mode: 'enforce', state: 'recorded', decision: 'allow', writeFailures: 0 }) }) } : (typeof x === 'function' ? x() : x), v => { if (typeof v === 'string' && v.includes('Policy')) healthText = v; }],
+    useId: () => 'id2', useEffect: fn => fn(),
+  };
+  const healthSlots = new Map();
+  vm.runInNewContext(script, {
+    setInterval: () => 0, clearInterval: () => {},
+    window: { showOpenFilePicker: async () => [], __ModuleLoader__: { load: ({ factory }) => factory(() => healthReact).apply({ configForms: { get: () => scope }, slots: { register: ({ name }, render) => healthSlots.set(name, render) } }) } },
+    console: { info() {} },
+  });
+  healthSlots.get('settings.section')();
+  await new Promise(r => setImmediate(r));
+  assert.match(healthText, /Guard 0\.1\.28-poc · Policy 0\.2\.0-rc\.1 #aaaaaaaaaaaa/);
+});
+
 const failed = results.filter((r) => !r.ok);
 const report = { passed: results.length - failed.length, failed: failed.length, total: results.length, results };
 process.stdout.write(JSON.stringify(report, null, 2) + '\n');

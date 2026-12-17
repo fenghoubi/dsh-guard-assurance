@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
       profile: '全部会话 · pwsh',
       guidance: '强制模式下向模型提供通用命令格式（不包含实际路径或写入值）',
       setup: '请先在设置 → 命令守卫中保存路径。',
+      pathsRequired: '请填写策略文件或证据目录路径。',
       confirmObserve: '切换到观察后，当前配置档的所有会话将停止强制拦截。继续？',
       off: '关闭',
       observe: '观察',
@@ -45,6 +46,7 @@ window.__ModuleLoader__.load({
       profile: 'All sessions · pwsh',
       guidance: 'Give the model generic command syntax in Enforce (no paths or values)',
       setup: 'Save paths in Settings → Guard assurance first.',
+      pathsRequired: 'Enter a policy file or evidence directory path.',
       confirmObserve: 'Stop enforcing for every session in this profile and switch to Observe?',
       off: 'Off',
       observe: 'Observe',
@@ -156,8 +158,9 @@ window.__ModuleLoader__.load({
             if (!Object.hasOwn(labels,state) || !['enforce','observe'].includes(mode) ||
                 !['deny','allow','ask','unknown'].includes(decision) || !Number.isSafeInteger(at) || !Number.isSafeInteger(writeFailures)) throw Error();
             const versions = [];
-            if (/^\d+\.\d+\.\d+(-poc)?$/.test(version)) versions.push('Guard '+version);
-            if (/^\d+\.\d+\.\d+$/.test(policyVersion) && /^[a-f0-9]{64}$/.test(policyDigest))
+            const semver = /^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/;
+            if (semver.test(version)) versions.push('Guard '+version);
+            if (semver.test(policyVersion) && /^[a-f0-9]{64}$/.test(policyDigest))
               versions.push((zh?'策略 ':'Policy ')+policyVersion+' #'+policyDigest.slice(0,12));
             if (!done) show([new Date(at).toLocaleString(),...versions,dict()[mode],decision,labels[state],(zh?'累计写入失败 ':'Write failures ')+writeFailures].join(' · '));
           } catch { if (!done) show(zh?'状态不可读，请检查宿主日志':'Status unavailable. Check host logs.'); }
@@ -225,13 +228,15 @@ window.__ModuleLoader__.load({
         throw new Error(t.unavailable);
       }
 
+      const confirmed = msg => typeof window === 'undefined' || typeof window.confirm !== 'function' || window.confirm(msg);
+
       async function choose(next) {
         setMessage('');
         if (dock && next !== 'off' && (!evidenceDir.trim() || (next === 'enforce' && !policyFile.trim()))) {
           setMessage(t.setup);
           return;
         }
-        if (next === 'observe' && mode === 'enforce' && !window.confirm(t.confirmObserve)) return;
+        if (next === 'observe' && mode === 'enforce' && !confirmed(t.confirmObserve)) return;
         if (next !== 'off' && !evidenceDir.trim()) {
           setMessage(t.evidence + ': ' + t.evidencePlaceholder);
           return;
@@ -240,7 +245,7 @@ window.__ModuleLoader__.load({
           setMessage(t.policy + ': ' + t.policyPlaceholder);
           return;
         }
-        if (next === 'off' && typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(t.confirmOff)) {
+        if (next === 'off' && !confirmed(t.confirmOff)) {
           return;
         }
         setBusy(true);
@@ -279,7 +284,7 @@ window.__ModuleLoader__.load({
           const ops = [];
           if (policyFile.trim()) ops.push({ op: 'set', path: ['policyFile'], value: policyFile.trim() });
           if (evidenceDir.trim()) ops.push({ op: 'set', path: ['evidenceDir'], value: evidenceDir.trim() });
-          if (!ops.length) return setMessage(t.setup);
+          if (!ops.length) return setMessage(t.pathsRequired);
           const accepted = await write(ops);
           setMessage(accepted ? t.saved : t.refused);
         } catch (error) {

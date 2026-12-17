@@ -212,6 +212,8 @@ export function apply(ctx, rawConfig = {}) {
           event.failure = 'policy-error';
           event.reason = response.reason;
           event.policy_decision = 'unknown';
+        } else if (enforce && decision?.decision === 'allow' && response?.kind === 'deny' && response.reason) {
+          event.reason = response.reason;
         }
         // Keep capture order when concurrent pwsh calls share this writer.
         const dir = config.evidenceDir;
@@ -224,7 +226,7 @@ export function apply(ctx, rawConfig = {}) {
         await report(config,event.failure ?? 'recorded',event.decision,activePolicy);
       } catch {
         console.warn(`dsh-guard-assurance: evidence write failed (instance total: ${++writeFailures})`);
-        await report(config,'write-error',enforce ? response?.kind ?? 'allow' : 'unknown');
+        await report(config,'write-error',enforce ? response?.kind ?? 'allow' : 'unknown',activePolicy);
       }
     }
     if (response?.kind === 'deny') return response;
@@ -262,7 +264,7 @@ function makeRecord(exec, meta, secretValuesFile, policyDigest) {
     if (meta[key] !== undefined) draft[key] = meta[key];
   }
   // Redact credential material before the record reaches disk: proxy URLs with
-  // userinfo, secret-bearing flags (e.g. -DecodoPassword) and env assignments.
+  // userinfo, secret-bearing flags (e.g. --password) and env assignments.
   // A redaction failure must never drop the observation, so fall back to a
   // command-less record rather than a raw one.
   let event = draft;
