@@ -962,9 +962,21 @@ await okAsync('inScope denial keeps reason, write-error keeps policy metadata, U
   };
   vm.runInNewContext(script, { window: windowObj, console: { info() {} } });
   const dockButtons = slots.get('conversation.input.dock')().children[1].children[0].map(b => b.props);
+  for (const confirm of [undefined, () => { throw Error('unavailable'); }, () => 'yes', () => false]) {
+    windowObj.confirm = confirm;
+    for (const button of [dockButtons[1], dockButtons[0]]) {
+      statusMsg = '';
+      await button.onClick();
+      assert.equal(writes.length, 0);
+      if (confirm === undefined) assert.match(statusMsg, /Confirmation unavailable/);
+    }
+  }
+  windowObj.confirm = () => true;
   await dockButtons[1].onClick();
   await dockButtons[0].onClick();
   assert.equal(writes.length, 2);
+  assert.equal(writes[0][0].find(op => op.path[0] === 'observe').value, true);
+  assert.equal(writes[1][0].find(op => op.path[0] === 'observe').value, false);
   const page = slots.get('settings.section')();
   const findSave = node => {
     if (!node || typeof node !== 'object') return null;
@@ -978,7 +990,7 @@ await okAsync('inScope denial keeps reason, write-error keeps policy metadata, U
   let healthText = '';
   const healthReact = {
     createElement: (type, props, ...children) => typeof type === 'function' ? type(props) : { type, props, children },
-    useState: x => [x === null ? { getFile: async () => ({ size: 200, text: async () => JSON.stringify({ at: Date.now(), version: '0.1.28-poc', policyVersion: '0.2.0-rc.1', policyDigest: 'a'.repeat(64), mode: 'enforce', state: 'recorded', decision: 'allow', writeFailures: 0 }) }) } : (typeof x === 'function' ? x() : x), v => { if (typeof v === 'string' && v.includes('Policy')) healthText = v; }],
+    useState: x => [x === null ? { getFile: async () => ({ size: 200, text: async () => JSON.stringify({ at: Date.now(), version: '0.1.29-poc', policyVersion: '0.2.0-rc.1', policyDigest: 'a'.repeat(64), mode: 'enforce', state: 'recorded', decision: 'allow', writeFailures: 0 }) }) } : (typeof x === 'function' ? x() : x), v => { if (typeof v === 'string' && v.includes('Policy')) healthText = v; }],
     useId: () => 'id2', useEffect: fn => fn(),
   };
   const healthSlots = new Map();
@@ -989,7 +1001,7 @@ await okAsync('inScope denial keeps reason, write-error keeps policy metadata, U
   });
   healthSlots.get('settings.section')();
   await new Promise(r => setImmediate(r));
-  assert.match(healthText, /Guard 0\.1\.28-poc · Policy 0\.2\.0-rc\.1 #aaaaaaaaaaaa/);
+  assert.match(healthText, /Guard 0\.1\.29-poc · Policy 0\.2\.0-rc\.1 #aaaaaaaaaaaa/);
 });
 
 const failed = results.filter((r) => !r.ok);

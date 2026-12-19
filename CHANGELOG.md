@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.29-poc - 2026-12-19
+
+- Require explicit confirmation for mode downgrades in Guard controls. Keep the existing mode when confirmation is unavailable, fails or returns an unexpected value.
+- Include the post-0.1.28 audit fixes for authorization redaction, sharing checks, policy and evidence validation, scoped writes, denial reasons and status display.
+
 ## 0.1.28-poc - 2026-12-16
 
 - Give an explicit bilingual read template for text and JSON. Keep aggregation in the model response and leave the desktop rules unchanged.

@@ -12,7 +12,7 @@ Use --share with both the converter and verifier as described in verifier/README
 
 ## Daily controls
 
-In DSH 0.3.0-rc.1 open Settings → Guard assurance or the plugin configuration. Save absolute paths before using the conversation buttons. All sessions in that profile share the mode. Switching to Enforce enables recording and sets askMode to deny. A downgrade needs confirmation. Keep normal DSH permissions enabled.
+In DSH 0.3.0-rc.1 open Settings → Guard assurance or the plugin configuration. Save absolute paths before using the conversation buttons. All sessions in that profile share the mode. Switching to Enforce enables recording and sets askMode to deny. The Guard controls require explicit confirmation to switch from Enforce to Observe or to turn Guard off. If the host cannot display a confirmation, these controls keep the current mode. Keep normal DSH permissions enabled.
 
 The highlighted button shows the saved configuration. Check the host log for policy and evidence write failures and confirm that observed.jsonl grows after a pwsh call. Restart the profile after changing policy contents at the same path. Restart the client after upgrading to load new UI assets.
 
@@ -65,7 +65,7 @@ npm pack --ignore-scripts
 Install into an isolated profile:
 
 ```sh
-dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.28-poc.tgz
+dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.29-poc.tgz
 ```
 
 Add the plugin row in that profile's `cordis.patch.yml`:

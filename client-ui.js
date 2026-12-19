@@ -37,6 +37,7 @@ window.__ModuleLoader__.load({
       pwshOnly: '仅覆盖 pwsh；文件/PTC/outer 不在本插件覆盖范围。',
       policyPlaceholder: 'C:/path/to/policy.json',
       evidencePlaceholder: 'C:/path/to/evidence',
+      confirmUnavailable: '无法确认，已保留当前守卫模式。',
       confirmOff: '关闭命令守卫会停止记录和强制执行。继续？',
     };
     const en = {
@@ -64,6 +65,7 @@ window.__ModuleLoader__.load({
       pwshOnly: 'pwsh only; file/PTC/outer coverage is out of scope.',
       policyPlaceholder: 'C:/path/to/policy.json',
       evidencePlaceholder: 'C:/path/to/evidence',
+      confirmUnavailable: 'Confirmation unavailable. Guard mode was kept.',
       confirmOff: 'Turn off Guard assurance recording and enforcement?',
     };
 
@@ -228,7 +230,16 @@ window.__ModuleLoader__.load({
         throw new Error(t.unavailable);
       }
 
-      const confirmed = msg => typeof window === 'undefined' || typeof window.confirm !== 'function' || window.confirm(msg);
+      function confirmed(message) {
+        try {
+          const answer = window.confirm(message);
+          if (typeof answer === 'boolean') return answer;
+        } catch {
+          // Some embedded hosts disable native dialogs.
+        }
+        setMessage(t.confirmUnavailable);
+        return false;
+      }
 
       async function choose(next) {
         setMessage('');
