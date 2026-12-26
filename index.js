@@ -122,7 +122,7 @@ export function apply(ctx, rawConfig = {}) {
             "First read: Get-Content -LiteralPath './FILE'",
             "Only if requested, replace or update a number with this single write and readback: Set-Content -LiteralPath './FILE' -Value 'VALUE'; Get-Content -LiteralPath './FILE'",
             "For a requested append instead: Add-Content -LiteralPath './FILE' -Value 'VALUE'; Get-Content -LiteralPath './FILE'",
-            "Verify the returned content. Stop on any refusal."
+            "Verify the returned content. The write command already reads back the file. Count lines yourself from that result. Do not issue another command or retry a write. 写后直接根据返回内容核对并计算行数，不要追加命令或重复写入。Stop on any refusal."
           ].join('\n');
         } catch { return ''; }
       },
@@ -132,10 +132,10 @@ export function apply(ctx, rawConfig = {}) {
   let writeFailures = 0;
   let pendingWrite = Promise.resolve();
   let pendingStatus = Promise.resolve();
-  function report(config, state, decision, active) {
+  function report(config, state, decision, active, category) {
     if (!config.observe || !config.evidenceDir) return;
     const target = resolve(config.evidenceDir) + '.guard-status.json';
-    const data = JSON.stringify({at:Date.now(),version,policyVersion:active?.policy.version,policyDigest:active?.digest,mode:config.enforce?'enforce':'observe',state,decision,writeFailures});
+    const data = JSON.stringify({at:Date.now(),version,category,policyVersion:active?.policy.version,policyDigest:active?.digest,mode:config.enforce?'enforce':'observe',state,decision,writeFailures});
     pendingStatus = pendingStatus.then(async () => {
       const temp = target + '.' + randomUUID();
       await writeFile(temp, data, {flag:'wx',mode:0o600});
@@ -223,7 +223,10 @@ export function apply(ctx, rawConfig = {}) {
         });
         pendingWrite = write.catch(() => {});
         await write;
-        await report(config,event.failure ?? 'recorded',event.decision,activePolicy);
+        const category = event.decision !== 'deny' || event.failure ? undefined
+          : decision?.decision === 'allow' ? 'scope'
+          : decision?.decision === 'ask' ? 'approval-disabled' : 'policy';
+        await report(config,event.failure ?? 'recorded',event.decision,activePolicy,category);
       } catch {
         console.warn(`dsh-guard-assurance: evidence write failed (instance total: ${++writeFailures})`);
         await report(config,'write-error',enforce ? response?.kind ?? 'allow' : 'unknown',activePolicy);

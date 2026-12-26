@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.30-poc - 2026-12-26
+
+- Preview or save a scoped plan directly from a file path.
+- Show configured policy name, pending path changes, reset and fixed denial hints without copying command text into the status file.
+
 ## 0.1.29-poc - 2026-12-19
 
 - Require explicit confirmation for mode downgrades in Guard controls. Keep the existing mode when confirmation is unavailable, fails or returns an unexpected value.

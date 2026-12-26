@@ -1,7 +1,12 @@
 import {writeFileSync} from 'node:fs';
 import {scopedPolicy} from '../lib/scoped.mjs';
-const [root,name,op,value,output] = process.argv.slice(2);
-if (process.argv.length !== 7) throw Error('Usage: node tools/scope.mjs ROOT NAME.txt set|append|increment TEXT_OR_DELTA POLICY.json');
-const {policy,read,write} = scopedPolicy(root,name,op,value);
-writeFileSync(output,JSON.stringify(policy,null,2),{flag:'wx',mode:0o600});
-console.log(JSON.stringify({read,write}));
+import {basename,dirname,resolve} from 'node:path';
+const args = process.argv.slice(2);
+const preview = args[0] === '--preview';
+const single = preview || args[0] === '--file';
+if (args.length !== (preview ? 4 : 5)) throw Error('Usage: node tools/scope.mjs ROOT NAME.txt OP VALUE POLICY.json | --preview FILE OP VALUE | --file FILE OP VALUE POLICY.json');
+const [first,second,op,value,output] = args;
+const target = single ? resolve(second) : null;
+const {policy,read,write} = scopedPolicy(single ? dirname(target) : first,single ? basename(target) : second,op,value);
+if (!preview) writeFileSync(output,JSON.stringify(policy,null,2),{flag:'wx',mode:0o600});
+console.log(JSON.stringify(single ? {target,read,write,policyFile:preview ? null : resolve(output)} : {read,write}));

@@ -155,7 +155,7 @@ window.__ModuleLoader__.load({
           try {
             const file = await handle.getFile();
             if (file.size > 1024) throw Error();
-            const {at,state,mode,decision,writeFailures,version,policyVersion,policyDigest} = JSON.parse(await file.text());
+            const {at,state,mode,decision,category,writeFailures,version,policyVersion,policyDigest} = JSON.parse(await file.text());
             const labels = {recorded:zh?'已记录':'Recorded','write-error':zh?'记录失败':'Write failed','policy-error':zh?'策略错误':'Policy error'};
             if (!Object.hasOwn(labels,state) || !['enforce','observe'].includes(mode) ||
                 !['deny','allow','ask','unknown'].includes(decision) || !Number.isSafeInteger(at) || !Number.isSafeInteger(writeFailures)) throw Error();
@@ -164,7 +164,13 @@ window.__ModuleLoader__.load({
             if (semver.test(version)) versions.push('Guard '+version);
             if (semver.test(policyVersion) && /^[a-f0-9]{64}$/.test(policyDigest))
               versions.push((zh?'策略 ':'Policy ')+policyVersion+' #'+policyDigest.slice(0,12));
-            if (!done) show([new Date(at).toLocaleString(),...versions,dict()[mode],decision,labels[state],(zh?'累计写入失败 ':'Write failures ')+writeFailures].join(' · '));
+            const reasons = {
+              scope: zh ? '请核对工作目录和文件内容，必要时重新生成计划' : 'Check directory and file contents. Regenerate the plan if needed.',
+              'approval-disabled': zh ? '当前配置未启用原生审批转交' : 'Native approval forwarding is disabled.',
+              policy: zh ? '请核对策略规则和命令格式' : 'Check the policy rules and command syntax.',
+            };
+            const detail = decision === 'deny' && typeof category === 'string' && Object.hasOwn(reasons,category) ? [reasons[category]] : [];
+            if (!done) show([new Date(at).toLocaleString(),...versions,dict()[mode],decision,labels[state],...detail,(zh?'累计写入失败 ':'Write failures ')+writeFailures].join(' · '));
           } catch { if (!done) show(zh?'状态不可读，请检查宿主日志':'Status unavailable. Check host logs.'); }
         }
         refresh();
@@ -220,6 +226,8 @@ window.__ModuleLoader__.load({
       if (view === 'summary') return h('span', { className: 'gua-muted' }, t[mode] + ' · ' + t.pwshOnly);
       const writable = snapshot.writable !== false && snapshot.status === 'ready';
       const disabled = !writable || busy;
+      const dirty = policyFile !== (value.policyFile || '') || evidenceDir !== (value.evidenceDir || '');
+      const zh = t.off === '关闭';
 
       async function write(ops) {
         // The page supplies { state, mutate }; `mutate(ops, revision)` pins the
@@ -324,6 +332,8 @@ window.__ModuleLoader__.load({
           h('span', { className: 'gua-muted' }, snapshot.writable === false ? t.readOnly : ''),
         ),
         h('span', { className: 'gua-muted' }, t.description),
+        h('span', { className: 'gua-muted' }, (zh ? '已配置策略文件 · ' : 'Configured policy · ') +
+          ((value.policyFile || '').split(/[\\/]/).pop() || (zh ? '未配置' : 'Unset'))),
         h(Health),
         h('label', {className:'gua-muted'},
           h('input', {type:'checkbox',checked:value.guidance === true,disabled,
@@ -363,6 +373,12 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'gua-actions' },
           h('button', { type: 'button', className: 'gua-btn', disabled, onClick: savePaths }, t.save),
+          dirty ? h('button', { type:'button', className:'gua-btn', disabled, onClick:()=>{
+            setPolicyFile(value.policyFile || '');
+            setEvidenceDir(value.evidenceDir || '');
+            setMessage('');
+          }}, zh ? '撤销路径修改' : 'Reset paths') : null,
+          dirty ? h('span', {role:'status'}, zh ? '路径尚未保存，切换模式可能同时保存路径' : 'Unsaved paths. Switching mode may save them.') : null,
           message ? h('span', { className: message === t.saved ? 'gua-status' : 'gua-status gua-error', role: 'status' }, message) : null,
         ),
         h('span', { className: 'gua-muted' }, `${t.current}: ${t[mode]} · ${t.askMode}=${value.askMode || 'deny'}`),

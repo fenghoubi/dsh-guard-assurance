@@ -24,6 +24,17 @@ For plain text and JSON reads, the optional bilingual hint asks the model to rea
 
 For a signed integer adjustment use node tools/scope.mjs ROOT NAME.txt increment DELTA POLICY.json. Since 0.1.27, use 0 or an optional minus followed by a nonzero digit and decimal digits. Reject -0, plus signs, leading zeros, BOM and surrounding spaces. Only the original file may have one final LF or CRLF. The digest includes that terminator. Input, delta and result must be safe integers. The tool computes the pinned replacement locally. The guidance requests an initial read and independent calculation. The guard checks the current file digest and command. It does not enforce a prior model read. Protect the generated policy as it contains the expected value.
 
+## Preview and save a text plan (0.1.30+)
+
+Use a trusted single-writer directory. From the plugin directory, substitute an existing text file and a new protected policy file outside the workspace.
+
+```sh
+node tools/scope.mjs --preview /work/score.txt increment 9
+node tools/scope.mjs --file /work/score.txt increment 9 /private/score-plan.json
+```
+
+Preview writes nothing. Save reads the current file again. Compare the returned target and commands before using the absolute policyFile path in Settings. Neither command activates the plan. Keep the output private. Reset paths discards pending edits. Denial hints describe the last precheck only.
+
 ## Optional text plan (0.1.23+ only)
 
 In a trusted, isolated, single-writer DSH profile use an existing small non-sensitive UTF-8 .txt file with a simple basename. Back it up. Run node tools/scope.mjs ROOT NAME.txt set TEXT POLICY.json (or append instead of set). Choose a fresh policy path outside the workspace. Review the two exact commands printed, then select that policy and enable Enforce. Only run it with this version or newer. Older loaders lack the runtime directory and content checks. Set replaces the file. Both operations add a newline. A changed input requires a new plan. The policy includes the root, original digest and proposed text. Protect it from changes. No concurrent writers or link changes are supported between the check and execution. This is a precondition check, not an atomic transaction. Restore the desktop policy after testing.
@@ -65,7 +76,7 @@ npm pack --ignore-scripts
 Install into an isolated profile:
 
 ```sh
-dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.29-poc.tgz
+dsh plugin --profile <isolated-profile> add ./local-dsh-guard-assurance-0.1.30-poc.tgz
 ```
 
 Add the plugin row in that profile's `cordis.patch.yml`:

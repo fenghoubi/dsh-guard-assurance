@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-guard-assurance",
-  "version": "0.1.29-poc",
+  "version": "0.1.30-poc",
   "private": true,
   "repository": {
     "type": "git",

@@ -852,6 +852,7 @@ ok('guidance follows volatile mode and policy without disclosing plan data',()=>
     assert.equal(text(),'');
     config.guidance=true;
     assert.match(text(),/Set-Content/);
+    assert.match(text(),/Count lines yourself/);
     for(const secret of [dir,'private.txt','22','17'])assert.ok(!text().includes(secret));
     config.enforce=false;
     assert.equal(text(),'');
@@ -928,6 +929,9 @@ await okAsync('inScope denial keeps reason, write-error keeps policy metadata, U
     const observed = path.join(evidenceDir, 'observed.jsonl');
     const rec = JSON.parse(fs.readFileSync(observed, 'utf8').trim());
     assert.equal(rec.reason, 'text plan scope or input changed');
+    const statusFile = fs.readFileSync(evidenceDir + '.guard-status.json','utf8');
+    assert.equal(JSON.parse(statusFile).category,'scope');
+    assert.ok(!statusFile.includes('note.txt'));
     const converted = convertObserved({ observed, policy: policyFile });
     assert.equal(converted.events[0].reason, 'text plan scope or input changed');
 
@@ -990,7 +994,7 @@ await okAsync('inScope denial keeps reason, write-error keeps policy metadata, U
   let healthText = '';
   const healthReact = {
     createElement: (type, props, ...children) => typeof type === 'function' ? type(props) : { type, props, children },
-    useState: x => [x === null ? { getFile: async () => ({ size: 200, text: async () => JSON.stringify({ at: Date.now(), version: '0.1.29-poc', policyVersion: '0.2.0-rc.1', policyDigest: 'a'.repeat(64), mode: 'enforce', state: 'recorded', decision: 'allow', writeFailures: 0 }) }) } : (typeof x === 'function' ? x() : x), v => { if (typeof v === 'string' && v.includes('Policy')) healthText = v; }],
+    useState: x => [x === null ? { getFile: async () => ({ size: 200, text: async () => JSON.stringify({ at: Date.now(), version: '0.1.30-poc', policyVersion: '0.2.0-rc.1', policyDigest: 'a'.repeat(64), mode: 'enforce', state: 'recorded', decision: 'allow', writeFailures: 0 }) }) } : (typeof x === 'function' ? x() : x), v => { if (typeof v === 'string' && v.includes('Policy')) healthText = v; }],
     useId: () => 'id2', useEffect: fn => fn(),
   };
   const healthSlots = new Map();
@@ -1001,7 +1005,27 @@ await okAsync('inScope denial keeps reason, write-error keeps policy metadata, U
   });
   healthSlots.get('settings.section')();
   await new Promise(r => setImmediate(r));
-  assert.match(healthText, /Guard 0\.1\.29-poc · Policy 0\.2\.0-rc\.1 #aaaaaaaaaaaa/);
+  assert.match(healthText, /Guard 0\.1\.30-poc · Policy 0\.2\.0-rc\.1 #aaaaaaaaaaaa/);
+});
+
+ok('single path preview is read only and saving is exclusive',()=>{
+  const dir=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'plan test ')));
+  try {
+    const file=path.join(dir,'score.txt'), out=path.join(dir,'plan.json');
+    fs.writeFileSync(file,'-14\r\n');
+    const run=(...args)=>spawnSync(process.execPath,[path.join(root,'tools/scope.mjs'),...args],{encoding:'utf8'});
+    const preview=JSON.parse(run('--preview',file,'increment','9').stdout);
+    assert.deepEqual(fs.readdirSync(dir),['score.txt']);
+    assert.equal(preview.policyFile,null);
+    assert.match(preview.write,/'-5'/);
+    const save=()=>run('--file',file,'increment','9',out);
+    assert.deepEqual(JSON.parse(save().stdout),{...preview,policyFile:out});
+    const bytes=fs.readFileSync(out);
+    assert.notEqual(save().status,0);
+    assert.deepEqual(fs.readFileSync(out),bytes);
+    assert.equal(fs.readFileSync(file,'utf8'),'-14\r\n');
+    assert.notEqual(run('--preview',file,'increment','-0').status,0);
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
 
 const failed = results.filter((r) => !r.ok);
